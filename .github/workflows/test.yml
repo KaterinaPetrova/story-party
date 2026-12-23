@@ -1,0 +1,37 @@
+name: Test game
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test rules, rooms, forms and persistence
+        run: |
+          docker run --rm -v "$PWD:/app:ro" -w /app node:24-bookworm-slim sh -ec '
+            for f in public/*.js; do node --check "$f"; done
+            node --test
+          '
+      - name: Build and verify the production image
+        run: |
+          docker build --file Containerfile --tag story-party:test .
+          docker run --detach --name game --read-only --cap-drop ALL \
+            -e PUBLIC_URL=https://game.example.org \
+            -p 127.0.0.1:3210:3210 -v stories:/data story-party:test
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3210/ -o /tmp/home
+          grep -q 'Вот ты кто!' /tmp/home
+          for file in app.js preparation.js friends.svg preview.png; do
+            curl -fsS "http://127.0.0.1:3210/$file" | cmp - "public/$file"
+          done
+          curl -fsS -H 'Content-Type: application/json' -d '{"questions":[{"title":"Test","prompt":"Test?"}]}' \
+            http://127.0.0.1:3210/api/create | grep -q '"code"'
+      - name: Show startup logs if needed
+        if: failure()
+        run: docker logs game || true

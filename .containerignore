@@ -1,0 +1,29 @@
+# Build only from application sources and public assets. Keep rooms, archives,
+# project documents, tests, local scripts and secrets out of the build context.
+**
+!Containerfile
+!.containerignore
+!package.json
+!server.mjs
+!game.mjs
+!content.mjs
+!facts.mjs
+!public/
+public/*
+!public/index.html
+!public/style.css
+!public/app.js
+!public/game.js
+!public/preparation.js
+!public/ui.js
+!public/qr.js
+!public/friends.svg
+!public/logo.svg
+!public/preview.png
+!public/fonts/
+public/fonts/*
+!public/fonts/GolosText-Bold.ttf
+!public/fonts/GolosText-Regular.ttf
+!public/fonts/Unbounded-ExtraBold.ttf
+!public/fonts/LICENSE-GolosText.txt
+!public/fonts/LICENSE-Unbounded.txt

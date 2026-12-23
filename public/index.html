@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff8e9">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Поделитесь короткой историей, угадайте авторов и узнайте, что было дальше. Для 3–16 игроков и ведущего.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Вот ты кто! Игра для друзей">
+  <meta property="og:description" content="Чья это история? Угадайте автора и дайте ему рассказать, что было дальше.">
+  <meta property="og:image" content="https://play.petrova.dev/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Вот ты кто! Игра для друзей</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="preload" href="/fonts/Unbounded-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/logo.svg" width="53" height="48" alt=""><span>Вот ты кто!</span></a>
+    <nav><span id="session"></span>
+      <button type="button" class="sound smallbtn" aria-label="Включить звук" data-do="sound"></button>
+      <button type="button" class="smallbtn rules" data-do="help" aria-label="Как играть"><span data-icon="help"></span><span>Как играть</span></button>
+    </nav>
+  </header>
+  <main id="main"><noscript>Для игры включите JavaScript в браузере.</noscript></main>
+  <dialog aria-labelledby="modal-heading"></dialog>
+  <div id="toast" role="status"></div>
+  <div id="network" role="alert" hidden>Связь прервалась. Переподключаемся…</div>
+  <template id="home">
+    <div class="hero">
+      <div class="intro">
+        <div class="tagline"><span data-icon="chat"></span> Игра для друзей</div>
+        <h1>Вот ты<svg class="rays" viewBox="0 0 89 76" aria-hidden="true"><path d="M10 41L18 10M32 51Q46 35 64 25M43 69L80 64" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg><br>кто<span>!</span></h1>
+        <p>Кто всю дорогу нёс чужой чемодан? Угадайте автора истории и узнайте, что было дальше.</p>
+      </div>
+      <img class="party" src="/friends.svg" width="680" height="610" alt="Ожившие карточки обмениваются историями">
+      <div class="actions">
+        <div class="ctas">
+          <button class="btn red" data-do="create"><span data-icon="plus"></span>Создать игру</button>
+          <button class="btn" data-do="join"><span data-icon="enter"></span>Войти по коду</button>
+        </div>
+        <div id="again"></div>
+      </div>
+    </div>
+    <footer><div class="meta"><span><i data-icon="people"></i>3–16 игроков</span><span><i data-icon="time"></i>20–40 минут</span><span><i data-icon="devices"></i>Онлайн и за столом</span></div>
+      <button class="link demo" data-do="demo"><i data-icon="play"></i>Попробовать демо</button>
+    </footer>
+  </template>
+</body>
+</html>

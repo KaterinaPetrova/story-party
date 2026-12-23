@@ -1,0 +1,598 @@
+import { icon, esc, btn, submit, questions, library, groups, rules, plural } from './ui.js'
+import { board, stage, final } from './game.js'
+import { lobby, roster, invite, preview, questionnaire, waiting, ticketView } from './preparation.js'
+
+const $ = selector => document.querySelector(selector)
+const main = $('#main')
+const modal = $('dialog')
+const [, mode, pathCode] = location.pathname.split('/')
+const screen = mode === 'screen'
+const admin = mode === 'host'
+const code = pathCode?.toUpperCase()
+const key = c => 'year-stories/session/' + c
+const hostKey = c => 'year-stories/host/' + c
+const token = screen ? null : localStorage.getItem(admin?hostKey(code):key(code))
+let state, busy = false, revision = 0, toastTimer, submissionId
+let sound = localStorage.getItem('year-stories/sound') === '1', audio
+let timer, lastSync, demoTimer, gone = false
+const draftKey = 'year-stories/answers/' + code
+const hostIndex = 'year-stories/host-rooms'
+const isCode = c => /^[A-Z]{5}$/.test(c)
+
+function soundLabel() {
+  const b = $('.sound')
+  b.innerHTML = icon(sound ? 'sound' : 'mute')
+  b.title = sound ? 'Выключить звук' : 'Включить звук'
+  b.setAttribute('aria-label', b.title)
+}
+function chime(notes) {
+  if (!sound || !window.AudioContext) return
+  audio ??= new AudioContext()
+  if (audio.state === 'suspended') audio.resume().catch(()=>{})
+  notes.forEach((f,i)=>{
+    const tone=audio.createOscillator(), gain=audio.createGain(), t=audio.currentTime+i*.1
+    tone.frequency.value=f
+    gain.gain.setValueAtTime(.0001,t)
+    gain.gain.exponentialRampToValueAtTime(.09,t+.018)
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.52)
+    tone.connect(gain).connect(audio.destination)
+    tone.start(t)
+    tone.stop(t+.54)
+  })
+}
+function icons() {
+  document.querySelectorAll('[data-icon]').forEach(n => n.innerHTML=icon(n.dataset.icon))
+  soundLabel()
+}
+function toast(msg) {
+  clearTimeout(toastTimer)
+  const target = modal.open ? $('#modal-error') : $('#toast')
+  target.textContent = msg
+  toastTimer = setTimeout(()=>target.textContent='',5000)
+}
+function open(title,html) {
+  modal.innerHTML = `<div class="spread"><h2 id="modal-heading">${title}</h2>${btn('close','','smallbtn round','close','aria-label="Закрыть"')}</div>
+    ${html}<p id="modal-error" role="alert"></p>`
+  if(!modal.open) modal.showModal()
+  modal.scrollTop = 0
+}
+function confirmAction(title,text,button,action,attrs='') {
+  open(title,`<p>${text}</p><div class="line">${btn('close','Отмена')}${btn(action,button,'red','',attrs)}</div>`)
+}
+function myRooms() {
+  const saved = (localStorage.getItem(hostIndex)||'').split(',')
+  return [...new Set([localStorage.getItem('year-stories/latest-host'),...saved])]
+    .filter(c=>isCode(c)&&localStorage.getItem(hostKey(c)))
+}
+function showHome() {
+  main.replaceChildren($('#home').content.cloneNode(true))
+  if (document.body.hasAttribute('data-guest')) {
+    $('[data-do=create]').remove()
+    $('[data-do=demo]').remove()
+  }
+  const recent = localStorage.getItem('year-stories/latest')
+  const rooms = myRooms()
+  if (rooms.length===1) {
+    $('#again').innerHTML = `<a class="link" href="/host/${rooms[0]}">${icon('screen')}Моя игра ${rooms[0]}</a>`
+  } else if (rooms.length) {
+    $('#again').innerHTML = btn('myGames','Мои игры · '+rooms.length,'link','screen')
+  }
+  if (/^[A-Z]{5}$/.test(recent) && localStorage.getItem(key(recent))) {
+    $('#again').insertAdjacentHTML('beforeend',`<a class="link" href="/room/${recent}">${icon('enter')}Вернуться в игру ${recent}</a>`)
+  }
+}
+function setup() {
+  open('Создать игру',`
+    <form id="create" class="stack">
+      <p class="hint">Выберите вопросы для анкеты. Ссылку можно отправить друзьям заранее, а игру запустить в день встречи.</p>
+      <section>
+        <div class="spread"><strong>Вопросы для всех</strong><span id="amount" class="muted"></span></div>
+        <p class="muted">Нажмите на тему, чтобы изменить вопрос.</p>
+        <div id="topics"></div>
+        <div class="spread" id="add-topic">${btn('catalog','Выбрать из 30','link','plus')}${btn('add','Свой вопрос','link','edit')}</div>
+      </section>
+      <label>Сколько историй взять у каждого?
+        <select id="limit" name="limit"></select>
+        <span class="muted" id="limit-hint"></span>
+      </label>
+      <label class="line"><input type="checkbox" name="surprises" checked>Спрятать бонусные вопросы на поле</label>
+      <p class="muted joinhint">В подборке необычные новости 2026 года. Отвечает только тот, чей ход. За верный ответ игрок получает ещё одно очко.</p>
+      ${submit('Создать анкету для игры')}
+    </form>`)
+  questions.forEach(q => addTopic(q))
+}
+const topicLimit = 10
+function selectTopics() {
+  const data = new FormData($('#create'))
+  const current = data.getAll('title').map((title,i)=>({title, prompt:data.getAll('prompt')[i]}))
+  const same = (a,b)=>a.title===b.title && a.prompt===b.prompt
+  const custom = current.filter(q=>![...questions,...library].some(item=>same(q,item)))
+  const pool = [...custom,...questions,...library]
+  const first = custom.length + questions.length
+  const selected = new Set(current.map(q=>pool.findIndex(item=>same(q,item))))
+  const picker = document.createElement('dialog')
+  picker.id='picker'
+  picker.setAttribute('aria-labelledby','picker-title')
+  const section = (heading,from,to)=>`<section><h3>${heading}</h3>
+    ${pool.slice(from,to).map((q,i)=>{
+      const index = i+from
+      return `<label class="catalog-row"><input type="checkbox" value="${index}" ${selected.has(index)?'checked':''}>
+        <span><b>${index>=first?(index-first+1)+'. ':''}${esc(q.title)||'Свой вопрос'}</b>${esc(q.prompt)}</span></label>`
+    }).join('')}</section>`
+  picker.innerHTML=`
+    <div class="spread"><h2 id="picker-title">Выберите темы</h2>
+      <button type="button" class="smallbtn round" aria-label="Закрыть без изменений">${icon('close')}</button></div>
+    <div class="spread picker-status"><b aria-live="polite"></b><button type="button" class="clear-all link muted">Снять все</button></div>
+    <div class="catalog">${custom.length?section('Свои вопросы',0,custom.length):''}
+      ${section('Стартовые темы',custom.length,first)}
+      ${groups.map((heading,i)=>section(heading,first+6*i,first+6*i+6)).join('')}
+    </div>
+    <button class="btn yellow wide" type="button">Применить</button>`
+  const boxes = [...picker.querySelectorAll('input')]
+  const applySelection = picker.querySelector('.yellow')
+  const reset = picker.querySelector('.clear-all')
+  const update = ()=>{
+    picker.querySelector('.picker-status b').textContent='Выбрано '+selected.size+' из '+topicLimit
+    for (const box of boxes) box.disabled=!box.checked && selected.size>=topicLimit
+    applySelection.disabled=reset.disabled=!selected.size
+  }
+  picker.querySelector('.round').onclick=()=>picker.close()
+  picker.onclose=()=>picker.remove()
+  picker.onchange=e=>{
+    const index=Number(e.target.value)
+    if(e.target.checked) selected.add(index)
+    else selected.delete(index)
+    update()
+  }
+  reset.onclick=()=>{
+    selected.clear()
+    boxes.forEach(box=>box.checked=false)
+    update()
+  }
+  applySelection.onclick=()=>{
+    const limit=$('#limit')
+    const prior=Number(limit.value)
+    const all=prior===limit.options.length
+    $('#topics').replaceChildren()
+    selected.forEach(i=>addTopic(pool[i]))
+    limit.value=all?selected.size:Math.min(prior,selected.size)
+    hint()
+    picker.close()
+  }
+  document.body.append(picker)
+  update()
+  picker.showModal()
+}
+function addTopic(q, edit=false) {
+  const group = document.createElement('div')
+  group.className='topic'
+  group.innerHTML = `<details ${edit?'open':''}>
+    <summary><span>${esc(q.title)||'Свой вопрос'}</span>${icon('edit')}</summary>
+    <div class="stack">
+      <label>Тема<input required maxlength="30" name="title" value="${esc(q.title)}" placeholder="Например, Моя песня"></label>
+      <label>Вопрос<textarea name="prompt" required maxlength="180" rows="3" placeholder="О чём хочется спросить друзей?">${esc(q.prompt)}</textarea></label>
+    </div></details>${btn('removeTopic','','link','close','aria-label="Убрать вопрос"')}`
+  $('#topics').append(group)
+  group.querySelector('input').oninput=e=>group.querySelector('summary span').textContent=e.target.value || 'Свой вопрос'
+  group.addEventListener('invalid',()=>group.querySelector('details').open=true,true)
+  updateTopics()
+  if (edit) group.querySelector('input').focus()
+}
+function updateTopics() {
+  const n = $('#topics').childElementCount
+  const limit = $('#limit')
+  const k = Number(limit.value)===limit.options.length ? n : Math.min(Number(limit.value),n)
+  limit.innerHTML = Array.from({length:n},(_,i)=>`<option value="${i+1}">${i+1===n?'Все истории ('+n+')':(i+1)+' из '+n+' случайным образом'}</option>`).join('')
+  limit.value=k
+  limit.onchange=hint
+  $('#amount').textContent=n+' из '+topicLimit
+  $('[data-do=add]').disabled=n>=topicLimit
+  $('#topics').querySelectorAll('button').forEach(b=>b.disabled=n===1)
+  hint()
+}
+function hint() {
+  const k = Number($('#limit').value)
+  $('#limit-hint').textContent = 'Для шестерых это '+(k*6)+' '+plural(k*6,'карточка','карточки','карточек')+'. '+(k===$('#topics').childElementCount?'Выбирайте любые темы и заканчивайте, когда захотите.':'Игра заранее отберёт часть ответов.')
+}
+function joinForm() {
+  open('Войти в игру',`<form id="join" class="stack">
+    <label>Код игры<input name="code" required pattern="[a-zA-Z]{5}" maxlength="5" title="5 латинских букв" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label>
+    <p class="muted">По коду откроется анкета. Уже заполнили её? Используйте тот же браузер для входа в игру.</p>
+    ${submit('Продолжить')}</form>`)
+  modal.querySelector('[name=code]').focus()
+}
+async function request(path,data) {
+  const response = await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
+  if(!response.headers.get('content-type')?.includes('application/json')) throw new Error('Сервер временно недоступен. Попробуйте ещё раз.')
+  const result = await response.json()
+  if(!response.ok) throw Object.assign(new Error(result.error),{status:response.status})
+  return result
+}
+function message(e) {
+  return e.status ? e.message : 'Нет связи с игрой. Проверьте подключение и повторите попытку.'
+}
+function remember({code,token},role='player',demo=false) {
+  const asHost=role==='host'
+  localStorage.setItem(asHost?hostKey(code):key(code),token)
+  if(asHost&&!demo) localStorage.setItem(hostIndex,[code,...myRooms()].join(','))
+  if(!demo) localStorage.setItem(asHost?'year-stories/latest-host':'year-stories/latest',code)
+  if(asHost) location.assign('/host/'+code)
+  else {
+    localStorage.removeItem(draftKey)
+    location.replace('/room/'+code)
+  }
+}
+async function guard(fn) {
+  if(busy) return
+  busy=true
+  revision++
+  document.body.setAttribute('aria-busy','true')
+  try { await fn() }
+  catch(e) { toast(message(e)) }
+  finally { busy=false; document.body.removeAttribute('aria-busy') }
+}
+function apply(next) {
+  // Old links used one key for the host and first player. Separate it on first visit.
+  if(next.role==='host' && !admin) {
+    localStorage.setItem(hostKey(code),token)
+    if(!next.demo) {
+      localStorage.setItem(hostIndex,[code,...myRooms()].join(','))
+      localStorage.setItem('year-stories/latest-host',code)
+    }
+    localStorage.removeItem(key(code))
+    location.replace('/host/'+code)
+    return
+  }
+  const prev = state
+  state=next
+  const presenting=next.role!=='player'
+  const phase=next.phase
+  const updated=phase!==prev?.phase
+  // Другой игрок нажал кнопку. Обновляем счётчик, сохраняя фокус и
+  // текущее касание на чужом телефоне до отправки его собственного голоса.
+  if (!updated && prev.wifi===next.wifi && phase==='vote' && prev.round.cardId===next.round.cardId &&
+      prev.me?.vote===next.me?.vote && next.round.voted<next.players.length) {
+    $('.counter').innerHTML=icon('people')+'Голоса · '+next.round.voted+' из '+next.players.length
+    return
+  }
+  if (prev && updated) {
+    if(modal.open) modal.close()
+    chime(phase==='reveal'?[523,659,784]:phase==='finished'?[523,659,784,1047]:[659,784])
+    window.scrollTo(0,0)
+  }
+  if (updated || prev.wifi!==next.wifi) {
+    const title={lobby:'Подготовка',board:'Игровое поле',vote:'Чья история?',reveal:'Автор истории',bonus:'Бонусный вопрос',finished:'Итоги игры'}
+    document.title=title[phase]+' · Вот ты кто!'
+    document.body.classList.toggle('shared',presenting)
+    document.body.classList.toggle('hosting',next.role==='host')
+    document.body.classList.add('in-game')
+    $('#session').innerHTML = screen ? '<span class="pill">Общий экран</span>' :
+      admin ? `<span class="pill host-label">${icon('screen')} Ведущий</span>${next.demo?'<a href="/" class="link"><span>Выйти<span class="demo-tail"> из демо</span></span></a>':''}` :
+      `<span class="identity">${esc(next.players.find(p=>p.id===next.me.id).name)}</span>`
+    if(admin && (next.wifi || next.wifi===false && phase!=='lobby' && phase!=='finished')) {
+      $('#session').insertAdjacentHTML('beforeend', btn(next.wifi?'wifiOff':'wifiOn',
+        next.wifi?'Закрыть доступ':'Открыть доступ по Wi-Fi','link wifi', 'devices'))
+    }
+    if (phase!=='lobby' && !presenting) localStorage.removeItem(draftKey)
+  }
+  if(phase==='lobby') {
+    if(presenting) {
+      if(updated) main.innerHTML=lobby(next)
+      $('#roster').innerHTML=roster(next)
+      if (updated || prev.joinUrl!==next.joinUrl || prev.wifi!==next.wifi) $('#invitation').innerHTML=invite(next)
+    } else {
+      const ready=next.players.find(p=>p.id===next.me.id).ready
+      if (ready && !$('.received')) {
+        localStorage.removeItem(draftKey)
+        main.innerHTML=waiting(next)
+        window.scrollTo(0,0)
+      } else if(!ready && !$('#answers')) showQuestionnaire(next)
+    }
+  } else {
+    main.innerHTML = phase==='board'?board(next):phase==='finished'?final(next,screen):stage(next)
+    const last=admin?'year-stories/latest-host':'year-stories/latest'
+    if(!screen && phase==='finished') {
+      if(localStorage.getItem(last)===code) localStorage.removeItem(last)
+      if(admin) localStorage.setItem(hostIndex,myRooms().filter(c=>c!==code).join(','))
+    }
+  }
+  clearTimeout(demoTimer)
+  if(admin && next.demo && phase==='bonus' && !Object.hasOwn(next.round.quiz,'guess')){
+    const cardId=next.round.cardId
+    demoTimer=setTimeout(()=>act('demoGuess',{cardId}),3500)
+  }
+  if(updated && (phase==='reveal'||phase==='finished')) celebrate()
+}
+function celebrate() {
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const burst=document.createElement('div')
+  burst.className='confetti'
+  burst.setAttribute('aria-hidden','true')
+  for(let n=0;n<36;n++) {
+    const strip=document.createElement('i')
+    strip.className='tone'+n%6
+    strip.style.left=(Math.random()*100)+'%'
+    strip.style.animationDelay=(Math.random()*.48)+'s'
+    strip.style.setProperty('--shift',(Math.random()*160-80)+'px')
+    burst.append(strip)
+  }
+  document.body.append(burst)
+  setTimeout(()=>burst.remove(),2200)
+}
+async function poll() {
+  clearTimeout(timer)
+  if (gone) return
+  if (busy) {timer=setTimeout(poll,600);return}
+  const current = revision
+  try {
+    const data=await request('state',{code,token})
+    if(current!==revision) return
+    $('#network').hidden=true
+    const serial=JSON.stringify(data)
+    if (serial!==lastSync) {apply(data); lastSync=serial}
+  } catch(e) {
+    if(current!==revision) return
+    if(e.status===401 || e.status===404) {
+      gone=true
+      $('#network').hidden=true
+      if(!screen) {
+        localStorage.removeItem(admin?hostKey(code):key(code))
+        if(!admin) localStorage.removeItem(draftKey)
+      }
+      if (modal.open) modal.close()
+      main.innerHTML=`<section class="solo panel stack"><h2>${esc(e.message)}</h2><a href="/" class="btn">На главную</a></section>`
+      return
+    }
+    $('#network').hidden=false
+    if(!(e instanceof TypeError || e.name==='TimeoutError' || e.status)) console.error(e)
+  } finally {
+    if(!gone && (state?.phase!=='finished'||state.wifi)) {
+      timer=setTimeout(poll,state?.phase==='finished'?10000:document.hidden?15000:state?.phase==='lobby'?1900:1100)
+    }
+  }
+}
+function act(type,params={}) {
+  return guard(async()=>{
+    const data = await request('action',{code,token,type,...params})
+    lastSync=JSON.stringify(data)
+    if(modal.open) modal.close()
+    apply(data)
+  })
+}
+function setWifi(enabled) {
+  return guard(async()=>{
+    await request('wifi',{code,token,enabled})
+    const data=await request('state',{code,token})
+    lastSync=JSON.stringify(data)
+    if(modal.open) modal.close()
+    apply(data)
+  })
+}
+function readDraft() {
+  try {
+    const draft=JSON.parse(localStorage.getItem(draftKey))
+    if (draft && Array.isArray(draft.answers) && draft.id===state?.me?.id) return draft
+  } catch {}
+}
+function updateMeter() {
+  const fields=[...$('#answers').querySelectorAll('textarea')]
+  let filled=0
+  fields.forEach((field,i)=>{
+    const done=Boolean(field.value.trim())
+    if(done) filled++
+    field.setCustomValidity(!done && field.value ? 'Добавьте пару слов.' : '')
+    field.nextElementSibling.textContent=field.value.length>119?field.value.length+' / 160':''
+    $('.meter').children[i].classList.toggle('filled',done)
+  })
+  $('#filled').textContent='Готово '+filled+' из '+fields.length
+}
+function showQuestionnaire(info) {
+  const draft=readDraft()
+  submissionId=draft?.submissionId || Array.from(crypto.getRandomValues(new Uint8Array(32)),
+    byte=>byte.toString(16).padStart(2,'0')).join('')
+  document.title='Анкета · Вот ты кто!'
+  document.body.classList.add('in-game')
+  if(!info.me) $('#session').innerHTML=`<span class="pill">Игра ${esc(code)}</span>`
+  main.innerHTML=questionnaire(info,draft||info.me)
+  if(!info.me && draft?.name) $('#answers [name=name]').value=draft.name
+  updateMeter()
+}
+function saveDraft(pending=false) {
+  const data=new FormData($('#answers'))
+  const draft={submissionId, id:state?.me?.id, name:data.get('name'), answers:data.getAll('answer'), pending}
+  localStorage.setItem(draftKey,JSON.stringify(draft))
+  return draft
+}
+function pageNotice(title,text,action='<a href="/" class="btn">На главную</a>') {
+  main.innerHTML=`<section class="solo panel stack"><h2>${esc(title)}</h2><p>${esc(text)}</p>${action}</section>`
+}
+async function loadForm() {
+  main.innerHTML='<div class="solo">Открываем анкету…</div>'
+  try {
+    const info=await request('form',{code})
+    const draft=readDraft()
+    if (info.phase!=='lobby'||info.full) {
+      // A server response may have been lost just before the host started.
+      if(draft?.pending) {
+        try {
+          const result=await request('submit',{code,...draft})
+          remember(result)
+          return
+        } catch(e) { if(!e.status) throw e }
+      }
+      const title=info.phase==='finished'?'Игра завершена':info.phase!=='lobby'?'Игра уже началась':'Все места заняты'
+      pageNotice(title,'Приём анкет закрыт. Уже отвечали? Откройте ссылку в браузере, где заполняли анкету.')
+    } else showQuestionnaire(info)
+  } catch(e) {
+    pageNotice('Не удалось открыть анкету',message(e),btn('retry','Попробовать снова')+'<a class="link" href="/">На главную</a>')
+  }
+}
+async function sendForm(form) {
+  const error=$('#answer-error')
+  error.textContent=''
+  $('#name-error').textContent=''
+  if(!token && localStorage.getItem(key(code))) return location.reload()
+  const draft=saveDraft(true)
+  const fields=[...form.elements]
+  fields.forEach(field=>field.disabled=true)
+  try {
+    if(token) {
+      // An unfinished questionnaire in a room created by an earlier release.
+      const data=await request('action',{code,token,type:'answers',answers:draft.answers,ready:true})
+      lastSync=JSON.stringify(data)
+      apply(data)
+    } else {
+      remember(await request('submit',{code,name:draft.name,answers:draft.answers,submissionId}))
+    }
+  } catch(e) {
+    fields.forEach(field=>field.disabled=false)
+    if(e.status && /имя/i.test(e.message) && form.elements.name) {
+      $('#name-error').textContent=message(e)
+      form.elements.name.focus()
+      form.elements.name.scrollIntoView({block:'center'})
+    } else {
+      error.textContent=message(e)
+      error.scrollIntoView({block:'center'})
+    }
+  }
+}
+document.addEventListener('input',e=>{
+  if(e.target.form?.id!=='answers') return
+  $('#answer-error').textContent=''
+  if(e.target.name==='name') $('#name-error').textContent=''
+  updateMeter()
+  saveDraft()
+})
+document.addEventListener('submit',e=>{
+  e.preventDefault()
+  const form=e.target
+  const d=new FormData(form)
+  if(form.id==='answers') guard(()=>sendForm(form))
+  if(form.id==='join') guard(async()=>{
+    const c=d.get('code').toUpperCase()
+    if(!isCode(c)) throw Object.assign(new Error('Введите пять латинских букв.'),{status:400})
+    if(!localStorage.getItem(key(c))) await request('form',{code:c})
+    location.assign('/room/'+c)
+  })
+  if(form.id==='create') guard(async()=>{
+    const qs=d.getAll('title').map((title,i)=>({title,prompt:d.getAll('prompt')[i]}))
+    remember(await request('create',{questions:qs,storiesPerPlayer:Number(d.get('limit')),surprises:d.has('surprises')}),'host')
+  })
+})
+async function copyField(selector) {
+  const input=$(selector)
+  try {
+    await navigator.clipboard.writeText(input.value)
+    toast('Ссылка скопирована')
+  } catch {
+    input.focus(); input.select()
+    try {if(document.execCommand('copy')) {toast('Ссылка скопирована');return}} catch {}
+    toast('Скопируйте выделенную ссылку')
+  }
+}
+async function transfer() {
+  if(!document.body.hasAttribute('data-guest') && ['127.0.0.1','localhost'].includes(new URL(state.joinUrl).hostname)) {
+    open('Игра на этом компьютере','<p>Для перехода на телефон попросите ведущего открыть доступ по Wi-Fi. Затем снова нажмите «Играть с другого устройства».</p>')
+    return
+  }
+  const {ticket}=await request('transfer',{code,token})
+  const url=state.joinUrl+'#join='+ticket
+  open('Вход на другом устройстве',ticketView(url))
+}
+async function redeem(ticket) {
+  history.replaceState(null,'',location.pathname)
+  if(token) {
+    pageNotice('На этом устройстве уже есть игрок','Откройте личную ссылку в другом браузере или продолжите со своим профилем.',
+      btn('retry','Продолжить игру'))
+    return
+  }
+  main.innerHTML='<div class="solo">Подключаемся к игре…</div>'
+  try {
+    remember(await request('redeem',{code,ticket}))
+  } catch(e) {
+    pageNotice('Не получилось войти',message(e))
+  }
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-do]')
+  if (!button || button.disabled) return
+  const {do:action,id,value}=button.dataset
+  const cardId=state?.round?.cardId
+  switch(action) {
+    case 'sound':
+      sound=!sound
+      localStorage.setItem('year-stories/sound',sound?'1':'0')
+      chime([523,659,784])
+      soundLabel()
+      break
+    case 'help': {
+      const move=state?.me && !state.me.answers && state.phase!=='finished'
+      open('Как играть',(move?btn('transfer','Играть с другого устройства','link','devices'):'')+rules+btn('close','Всё понятно','yellow wide'))
+      break
+    }
+    case 'close':modal.close();break
+    case 'create':setup();break
+    case 'join':joinForm();break
+    case 'retry':location.reload();break
+    case 'myGames':open('Мои игры',myRooms().map(c=>`<a href="/host/${c}" class="btn">${icon('screen')} Игра ${c} ${icon('arrow')}</a>`).join(''));break
+    case 'demo':guard(async()=>remember(await request('create',{demo:true,questions}),'host',true));break
+    case 'catalog':selectTopics();break
+    case 'add':addTopic({title:'',prompt:''},true);break
+    case 'removeTopic':button.closest('.topic').remove(); updateTopics();break
+    case 'preview':open('Вопросы анкеты',preview(state));break
+    case 'copy':copyField('#invite-url');break
+    case 'copyTicket':copyField('#ticket-url');break
+    case 'transfer':guard(transfer);break
+    case 'wifiOn':setWifi(true);break
+    case 'wifiOff':
+      confirmAction('Закрыть доступ по Wi-Fi?','Телефоны отключатся от игры. Ответы и счёт сохранятся.','Закрыть доступ','wifiOffYes');break
+    case 'wifiOffYes':setWifi(false);break
+    case 'remove':
+      confirmAction('Убрать игрока?',esc(state.players.find(p=>p.id===id).name)+' покинет комнату вместе со своими ответами.','Убрать','removeYes',`data-id="${id}"`);break
+    case 'removeYes':act('remove',{playerId:id});break
+    case 'start':
+      confirmAction('Все в сборе?',`В игре ${state.players.length} ${plural(state.players.length,'участник','участника','участников')}. После старта отправить новую анкету уже не получится.`,'Начать игру','startYes');break
+    case 'startYes':act('start');break
+    case 'pick':act('pick',{cardId:id});break
+    case 'vote':act('vote',{cardId,choice:state.me.isAuthor?Number(value):value});break
+    case 'reveal':act('reveal',{cardId});break
+    case 'force':
+      confirmAction('Показать автора сейчас?','Те, кто не успел проголосовать, пропустят эту историю.','Раскрыть','forceYes');break
+    case 'forceYes':act('reveal',{cardId,force:true});break
+    case 'bonus':act('bonus',{cardId});break
+    case 'guess':act('guess',{cardId,choice:Number(value)});break
+    case 'showAnswer':act('guess',{cardId,choice:null});break
+    case 'demoGuess':act('demoGuess',{cardId});break
+    case 'next':act('next',{cardId});break
+    case 'finish':{
+      const {extra,topics,attempts}=state.finish
+      if(!extra) confirmAction('Подвести итоги?',`У всех поровну попыток угадать автора — по ${attempts[0]}. Неоткрытые истории останутся в секрете.`,'Завершить игру','finishYes')
+      else if(topics) confirmAction('Закончить сейчас?','У игроков пока разное число попыток. В зачёт пойдут все верные ответы.','Завершить игру','finishYes')
+      else open('Пора подводить итоги?',`<p>Дадим слово тем, чьи истории звучали реже? Тогда у всех будет поровну попыток угадать автора.</p>
+        ${btn('balance','Ещё '+extra+' '+plural(extra,'история','истории','историй')+' и финал','yellow wide','star')}
+        ${btn('finishYes','Завершить сейчас','link')}`)
+      break
+    }
+    case 'balance':act('balance');break
+    case 'finishYes':act('finish');break
+  }
+})
+modal.addEventListener('close',()=>modal.replaceChildren())
+window.addEventListener('hashchange',()=>{
+  if(mode==='room' && location.hash.startsWith('#join=')) location.reload()
+})
+if(!code || !['screen','room','host'].includes(mode)) showHome()
+else if(!isCode(code)) pageNotice('Проверьте ссылку','Код игры состоит из пяти латинских букв.')
+else if(mode==='room' && location.hash.startsWith('#join=')) redeem(location.hash.slice(6))
+else if(admin && !token) main.innerHTML='<section class="solo panel stack"><h2>Экран ведущего</h2><p>Откройте эту страницу в браузере, где создали игру. Для участия с телефона зайдите по коду комнаты.</p><a class="btn" href="/">На главную</a></section>'
+else if (!screen && !token) {
+  loadForm()
+  window.addEventListener('storage',e=>{if(e.key===key(code) && e.newValue) location.reload()})
+  window.addEventListener('pageshow',e=>{if(e.persisted && localStorage.getItem(key(code))) location.reload()})
+}
+else {
+  main.innerHTML='<div class="solo">Открываем игру…</div>'
+  poll()
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){revision++;poll()}})
+}
+icons()

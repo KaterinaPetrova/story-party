@@ -1,0 +1,10 @@
+/data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+node_modules/
+.DS_Store
+*.zip
