@@ -231,6 +231,8 @@ test('Для ссылки приглашения используется PUBLIC
 });
 
 test('Демо на шесть тем. Бонус на первом ходу виден на общем экране, разгадка только после ответа', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   const { post } = await start(t);
   const session = await post('create', {
     ...settings, demo: true, questions: Array(6).fill(settings.questions[0]),
@@ -246,7 +248,15 @@ test('Демо на шесть тем. Бонус на первом ходу в�
   const vote = await action('pick');
   assert.ok(vote.round.answer);
   assert.equal(vote.round.voted, 4);
-  const reveal = await action('reveal');
+  const pause = await action('reveal');
+  assert.equal(pause.phase, 'suspense');
+  assert.equal(pause.round.authorId, undefined);
+  assert.equal(pause.round.surprise, undefined);
+  assert.deepEqual((await screen()).round.mistake, pause.round.mistake);
+  await action('next', {}, 409);
+  now += 3000;
+  const reveal = await screen();
+  assert.equal(reveal.phase, 'reveal');
   assert.equal(reveal.round.surprise, true);
   assert.equal(reveal.round.quiz, undefined);
   const bonus = await action('bonus');

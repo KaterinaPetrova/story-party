@@ -1,4 +1,5 @@
 import { icon, esc, btn, avatar, plural, library, sameQuestion, yearQuestion } from './ui.js'
+import { medal } from './medals.js'
 
 const host = s=>s.role==='host'
 const player = (s,id)=>s.players.find(p=>p.id===id)
@@ -73,6 +74,15 @@ function vote(s) {
     ${host(s)?waiting?btn('force','Не ждать остальных','link muted'):btn('reveal','Раскрыть автора','red','star'):!waiting?'<p class="muted">Ведущий сейчас откроет имя</p>':''}
   </section>`
 }
+function suspense(s) {
+  const {count,total,playerId}=s.round.mistake
+  return `<div class="page suspense"><section class="panel center stack tone1" role="status">
+    <span class="pill">Коллективное заблуждение</span>
+    <p>${count} из ${total} думают, что это…</p>
+    <h1>${name(s,playerId)}</h1>
+    <span class="thinking" aria-hidden="true"><i></i><i></i><i></i></span>
+  </section></div>`
+}
 function reveal(s) {
   const {round:r,me}=s
   const p=player(s,r.authorId)
@@ -100,17 +110,20 @@ function reveal(s) {
     !r.correct.length && 'Никто не угадал',
     ordinary && 'Угадали <b>+1</b> — '+ordinary,
     won && 'Ставка сыграла <b>+2</b> — '+won,
-    lost && 'Ставка не сыграла <b>−1</b> — '+lost
+    lost && !r.mistake && 'Ставка не сыграла <b>−1</b> — '+lost
   ].filter(Boolean).join('<br>')
   let result=''
   if(me?.isAuthor) result=topic.type==='image'?'Это ваше фото':'Это ваша история'
   else if(me?.bet) result=r.correct.includes(me.id)?'Ставка сыграла! +2 очка':'В этот раз мимо. −1 очко'
   else if(me) result=r.correct.includes(me.id)?'Вы угадали! +1 очко':me.vote===undefined?'Вы пропустили голосование':'В этот раз мимо'
+  const twist=r.mistake
+  const prompt=twist?`${name(s,twist.playerId)}, почему друзья подумали на вас?`:'Слово автору! '+esc(followup)
   return `<section class="center stack ballot">
-    <div class="author">${avatar(s,p)}${esc(p.name)}</div>
+    ${twist?`<p class="twist">${twist.count} из ${twist.total} выбрали имя «${name(s,twist.playerId)}»</p>`:''}
+    <div class="author">${twist?'<span>А это вообще-то…</span>':''}${avatar(s,p)}${esc(p.name)}</div>
     ${result?`<strong>${result}</strong>`:''}
     <p>${outcomes}${r.prediction!==undefined?`<br><span class="muted">Прогноз автора — ${r.prediction}. Угадали — ${r.correct.length}.</span>`:''}</p>
-    <p class="storycall">Слово автору! ${esc(followup)}</p>
+    <p class="storycall">${prompt}</p>
     ${r.surprise?`<div class="bonus"><h3>${icon('gift')} ${me?.id===s.turnId?'Ваш бонусный вопрос!':name(s,s.turnId)+', у вас бонусный вопрос!'}</h3>
       ${host(s)?btn('bonus','Открыть вопрос','yellow'): '<p>Ведущий откроет его после рассказа.</p>'}</div>`:''}
     ${host(s)?r.surprise?btn('next','Пропустить вопрос','link muted'):nextButton(s):''}
@@ -145,6 +158,7 @@ function quiz(s) {
   </div>`
 }
 export function stage(s) {
+  if(s.phase==='suspense') return suspense(s)
   if(s.phase==='bonus') return quiz(s)
   const r=s.round, q=s.questions[r.q]
   const photo=q.type==='image'
@@ -157,16 +171,70 @@ export function stage(s) {
     <div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p>${content}</div>
     ${s.phase==='vote'?vote(s):reveal(s)}</div>`
 }
+const titles={
+  detective:'Шерлок вечера', mystery:'Тёмная лошадка', book:'Открытая книга',
+  oracle:'Я так и знал', duo:'Телепатическая связь', suspect:'Подозреваемый № 1'
+}
+
+function awardCard(s,award) {
+  const {kind,value,ids,pairs}=award
+  const percent=(100*value).toLocaleString('ru-RU',{maximumFractionDigits:1})+'%'
+  const details={
+    detective:value+' '+plural(value,'верная догадка','верные догадки','верных догадок')+' об авторе',
+    mystery:value?'Друзья узнали автора лишь в '+percent+' случаев':'Никто не угадал автора',
+    book:value===1?'Все голоса попали в цель':'Друзья угадали автора в '+percent+' случаев',
+    oracle:value+' '+plural(value,'точный прогноз','точных прогноза','точных прогнозов')+' автора',
+    duo:'Лучше всех узнавали друг друга. На двоих '+value+' '+plural(value,'попадание','попадания','попаданий'),
+    suspect:'«Это точно ты!» Друзья ошибочно выбрали это имя '+value+' '+plural(value,'раз','раза','раз')
+  }
+  const everyone=pairs?.length===s.players.length*(s.players.length-1)/2
+  const winners=pairs
+    ? everyone?'Все пары':pairs.map(pair=>pair.map(id=>name(s,id)).join(' и ')).join(' · ')
+    : ids.map(id=>name(s,id)).join(', ')
+  const tone=Object.keys(titles).indexOf(kind)
+  return `<article class="award panel tone${tone}">
+    ${medal(kind)}
+    <h2>${titles[kind]}</h2>
+    <p class="laureates">${winners}</p>
+    <p class="award-reason">${details[kind]}</p>
+  </article>`
+}
+
+function ceremonyButtons(s) {
+  const {step,total}=s.finish.ceremony
+  if(!host(s)) return step?'':'<p class="muted">Дальше — номинации вечера</p>'
+  const next=step===0?'Вручить номинации':step===total?'Все итоги':'Следующая номинация'
+  return `<div class="award-actions line">
+    ${btn('award',next,'yellow',step?'arrow':'trophy',`data-value="${step}"`)}
+    ${step<total?btn('allAwards',step?'Открыть все':'Показать все сразу','link', '',`data-value="${step}"`):''}
+  </div>`
+}
+
 export function final(s,screen) {
+  const c=s.finish.ceremony
+  const showing=c && c.step<=c.total
+  if(showing && c.step) {
+    return `<div class="page presentation center stack" aria-live="polite">
+      <h1 class="tagline">${icon('trophy')} Номинация ${c.step} из ${c.total}</h1>
+      ${awardCard(s,c.awards[c.step-1])}
+      ${ceremonyButtons(s)}
+    </div>`
+  }
   const max=Math.max(...s.players.map(p=>p.score))
   const winners=s.players.filter(p=>p.score===max)
   const ranked=s.players.some(p=>p.score!==0 || p.betsUsed)
+  const recap=c && !showing?`<section class="award-recap">
+      <div class="spread"><h2>Номинации вечера</h2><a class="link" href="#scores">К счёту ${icon('arrow')}</a></div>
+      <div class="award-grid">${c.awards.map(a=>awardCard(s,a)).join('')}</div>
+    </section>`:''
   return `<div class="page">
-    <div class="playarea results"><section class="center stack">
+    ${recap}
+    <div id="scores" class="playarea results"><section class="center stack">
       <img src="/friends.svg" width="290" height="260" alt="">
       <p class="tagline">${icon('trophy')} ${ranked?(winners.length>1?'Общая победа!':'Победитель игры'):'Все остались загадкой!'}</p>
       <h1>${ranked?winners.map(p=>esc(p.name)).join(', '):'Вот это компания!'}</h1>
       <p>${ranked?points(max)+' · ':''}Сыграно ${progress(s)} из ${s.cards.length}</p>
+      ${showing?ceremonyButtons(s):''}
       <p class="muted">${s.finish.extra?'У игроков было разное число попыток угадать автора.':'У всех поровну попыток угадать автора — по '+s.finish.attempts[0]+'.'}</p>
       ${s.wifi?'<p class="muted">Через пять минут после финала доступ по Wi-Fi закроется автоматически.</p>':''}
       ${screen?'':'<a class="btn red" href="/">На главную</a>'}

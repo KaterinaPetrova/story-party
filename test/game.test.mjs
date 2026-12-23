@@ -295,7 +295,9 @@ test('В старых комнатах доступны новые вопрос�
   assert.equal(room.phase, 'finished');
 });
 
-test('Демо с тремя темами и четырьмя ботами. Голоса, прогноз и ответ на бонус автоматические', () => {
+test('Демо с тремя темами и четырьмя ботами. Голоса, прогноз и ответ на бонус автоматические', t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   const { room, token } = createRoom('ABCDE', { ...settings, demo: true, storiesPerPlayer: 2 });
   const { cards } = state(room, token);
   assert.equal(cards.length, 12);
@@ -308,6 +310,8 @@ test('Демо с тремя темами и четырьмя ботами. Го
     assert.equal(round.voted, 4);
     assert.throws(() => act(room, token, { type: 'vote', cardId, choice: 0 }), { status: 403 });
     act(room, token, { type: 'reveal', cardId });
+    if (cardId === cards[0].id) assert.equal(state(room).phase, 'suspense');
+    now += 3100;
     assert.ok([0, 1, 2, 3].includes(state(room).round.prediction));
     if (cardId === cards[0].id) assert.equal(state(room).round.surprise, true);
     if (state(room).round.surprise) {
@@ -455,7 +459,9 @@ test('Старая комната до старта. Ключ ведущей о�
   assert.ok(joinRoom(restored, { name: 'Катя' }));
 });
 
-test('Старое демо. Первый участник становится ботом, голоса и результаты не теряются', () => {
+test('Старое демо. Первый участник становится ботом, голоса и результаты не теряются', t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   const { room, token } = createRoom('ABCDE', { ...settings, demo: true });
   const cardId = room.cards[0].id;
   act(room, token, { type: 'pick', cardId });
@@ -470,6 +476,7 @@ test('Старое демо. Первый участник становится 
   assert.equal(state(pending).round.voted, 4);
   for (const [id, value] of Object.entries(oldVotes)) assert.equal(pending.round.votes[id], value);
   act(pending, token, { type: 'reveal', cardId });
+  now += 3100;
   const before = state(pending);
   first.name = 'Вы';
   first.secret = pending.host.secret;

@@ -264,6 +264,49 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
 .bonus{padding:20px;background:#eedfff;border:var(--edge);border-radius:16px;max-width:650px}
 .bonus p{margin:10px 0 5px}
 .results img{width:min(350px,70%);height:auto}
+.suspense,.presentation{max-width:780px;text-align:center}
+.suspense{margin-top:clamp(35px,12vh,130px)}
+.suspense section{background:var(--tint);padding:clamp(34px,7vw,80px) 5%;gap:clamp(14px,2.7vh,32px)}
+.suspense .pill{white-space:normal;background:var(--sun);transform:rotate(-3deg);font-size:clamp(14px,1.8vw,22px)}
+.suspense p{font-size:clamp(20px,2.1vw,30px)}
+.page.suspense h1{font-size:clamp(32px,6.6vw,84px)}
+.thinking{display:flex;gap:12px;padding-top:12px}
+.thinking i{width:18px;height:18px;background:var(--sun);border:var(--edge);border-radius:50%;animation:hesitate .9s infinite}
+.thinking i:nth-child(2){background:#ffab97;animation-delay:.15s}
+.thinking i:last-child{background:#83dfbd;animation-delay:.3s}
+@keyframes hesitate{0%,55%,100%{transform:translateY(0)}25%{transform:translateY(-13px)}}
+.twist{border-radius:12px;padding:5px 12px;background:#eae0ff;font-size:.94em}
+.author{flex-wrap:wrap;justify-content:center}
+.author span:not(.avatar){font:700 clamp(17px,1.5vw,22px) Golos}
+.award-actions{justify-content:center;gap:10px 22px}
+.award-actions .link{min-height:40px}
+.presentation h1.tagline{font:700 18px Golos;letter-spacing:normal}
+.award{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;background:var(--tint);min-width:0}
+.award>*{max-width:100%}
+.award-reason{text-wrap:balance}
+.presentation .award{width:100%;padding:clamp(20px,4.3vh,55px) 6%;gap:clamp(12px,2vh,24px)}
+.medal{display:block;width:clamp(98px,17vh,167px);height:auto}
+.presentation .medal{animation:arrive .5s ease-out}
+.presentation .award h2{font-size:clamp(21px,3vw,40px);text-wrap:balance}
+.laureates{font:800 clamp(26px,4.7vw,59px)/1.2 var(--title);letter-spacing:-.03em;text-wrap:balance}
+.presentation .award>p:last-child{font-size:clamp(17px,1.65vw,23px)}
+.presentation .award{animation:award-in .35s ease-out}
+@keyframes award-in{from{transform:translateY(12px) rotate(-1.5deg);opacity:.2}}
+.award-recap{margin-bottom:clamp(42px,8vh,82px)}
+.award-recap .spread{flex-wrap:wrap}
+.award-recap a .icon{transform:rotate(90deg)}
+.award-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px;margin-top:22px}
+.award-grid .award{padding:20px;gap:10px;font-size:16px}
+.award-grid .award h2{font:700 18px Golos;letter-spacing:0}
+.award-grid .medal{width:75px}
+.award-grid .laureates{font-size:clamp(20px,2vw,27px)}
+@media(max-width:580px){
+  .results:has(.award-actions) img{width:min(200px,48%)}
+  .suspense .pill{padding:7px 10px}
+  .presentation .award h2{font-size:clamp(17px,5.5vw,24px)}
+  .author span:not(.avatar){width:100%}
+  .award-grid .award{gap:7px}
+}
 .shared .stage{max-width:1050px}
 .shared .story h2{font-size:clamp(27px,3.3vw,51px)}
 .shared .ballot{font-size:21px}

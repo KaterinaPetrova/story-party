@@ -7,6 +7,7 @@
 !server.mjs
 !photos.mjs
 !game.mjs
+!awards.mjs
 !content.mjs
 !facts.mjs
 !public/
@@ -15,6 +16,7 @@ public/*
 !public/style.css
 !public/app.js
 !public/game.js
+!public/medals.js
 !public/preparation.js
 !public/photos.js
 !public/photos.css

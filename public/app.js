@@ -289,7 +289,9 @@ function apply(next) {
   state=next
   const presenting=next.role!=='player'
   const phase=next.phase
-  const updated=phase!==prev?.phase
+  const newAward=phase==='finished' && prev?.phase==='finished' &&
+    prev.finish.ceremony?.step!==next.finish.ceremony?.step
+  const updated=phase!==prev?.phase || newAward
   // Другой игрок нажал кнопку. Обновляем счётчик, сохраняя фокус и
   // текущее касание на чужом телефоне до отправки его собственного голоса.
   if (!updated && prev.wifi===next.wifi && phase==='vote' && prev.round.cardId===next.round.cardId &&
@@ -303,7 +305,7 @@ function apply(next) {
     window.scrollTo(0,0)
   }
   if (updated || prev.wifi!==next.wifi) {
-    const title={lobby:'Подготовка',board:'Игровое поле',vote:'Чья история?',reveal:'Автор истории',bonus:'Бонусный вопрос',finished:'Итоги игры'}
+    const title={lobby:'Подготовка',board:'Игровое поле',vote:'Чья история?',suspense:'Коллективное заблуждение',reveal:'Автор истории',bonus:'Бонусный вопрос',finished:'Итоги игры'}
     document.title=title[phase]+' · Вот ты кто!'
     document.body.classList.toggle('shared',presenting)
     document.body.classList.toggle('hosting',next.role==='host')
@@ -333,7 +335,7 @@ function apply(next) {
   } else {
     main.innerHTML = phase==='board'?board(next):phase==='finished'?final(next,screen):stage(next)
     const last=admin?'year-stories/latest-host':'year-stories/latest'
-    if(!screen && phase==='finished') {
+    if(!screen && phase==='finished' && !awarding(next)) {
       if(localStorage.getItem(last)===code) localStorage.removeItem(last)
       if(admin) localStorage.setItem(hostIndex,myRooms().filter(c=>c!==code).join(','))
     }
@@ -344,6 +346,10 @@ function apply(next) {
     demoTimer=setTimeout(()=>act('demoGuess',{cardId}),3500)
   }
   if(updated && (phase==='reveal'||phase==='finished')) celebrate()
+}
+function awarding(s) {
+  const c=s?.finish?.ceremony
+  return c && c.step<=c.total
 }
 function celebrate() {
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -388,10 +394,18 @@ async function poll() {
     $('#network').hidden=false
     if(!(e instanceof TypeError || e.name==='TimeoutError' || e.status)) console.error(e)
   } finally {
-    if(!gone && (state?.phase!=='finished'||state.wifi)) {
-      timer=setTimeout(poll,state?.phase==='finished'?10000:document.hidden?15000:state?.phase==='lobby'?1900:1100)
-    }
+    if(!gone) schedulePoll()
   }
+}
+function schedulePoll() {
+  clearTimeout(timer)
+  const done=state?.phase==='finished' && !awarding(state)
+  if(done && !state.wifi) return
+  // The host and the phones reach suspense at different points in their
+  // polling cycle. Request the answer at the same server deadline.
+  const delay=state?.phase==='suspense'?state.round.waitMs+25:
+    done?10000:document.hidden?15000:state?.phase==='lobby'?1900:1100
+  timer=setTimeout(poll,delay)
 }
 function act(type,params={}) {
   return guard(async()=>{
@@ -399,6 +413,7 @@ function act(type,params={}) {
     lastSync=JSON.stringify(data)
     if(modal.open) modal.close()
     apply(data)
+    if(data.phase==='suspense' || data.phase==='finished') schedulePoll()
   })
 }
 function setWifi(enabled) {
@@ -698,6 +713,8 @@ document.addEventListener('click',e=>{
     }
     case 'balance':act('balance');break
     case 'finishYes':act('finish');break
+    case 'award':
+    case 'allAwards':act('award',{step:Number(value),all:action==='allAwards'});break
   }
 })
 modal.addEventListener('close',()=>modal.replaceChildren())

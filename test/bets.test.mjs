@@ -175,7 +175,9 @@ test('На телефоне ставка доступна только угад�
   assert.match(results, /Угадано 1 из 1 · Удачных ставок 1 из 1/);
 });
 
-test('Нулевой счёт может выиграть у отрицательного, а лучшим результатом может быть −1', () => {
+test('Нулевой счёт может выиграть у отрицательного, а лучшим результатом может быть −1', t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   const { room, host, tokens, ids, cards } = setup();
   for (const i of [0, 1]) {
     const cardId = cards[i].id;
@@ -186,6 +188,7 @@ test('Нулевой счёт может выиграть у отрицател�
       act(room, tokens[j], { type: 'vote', cardId, bet: true, choice });
     }
     act(room, host, { type: 'reveal', cardId, force: true });
+    now += 3100;
     act(room, host, { type: 'next', cardId });
     const copy = reload(room);
     act(copy, host, { type: 'finish' });

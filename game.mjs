@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { demoAnswers, demoNames } from './content.mjs';
 import { facts } from './facts.mjs';
+import { awards, recordRound } from './awards.mjs';
 
 export class GameError extends Error {
   constructor(message, status = 400) {
@@ -131,7 +132,13 @@ export function restoreRoom(room) {
 }
 
 function requirePhase(room, phase) {
-  check(room.phase === phase, 'Игра уже перешла к другому этапу. Обновите страницу.', 409);
+  check(visiblePhase(room) === phase, 'Игра уже перешла к другому этапу. Обновите страницу.', 409);
+}
+
+// Keep one server deadline for every screen, even after a restart. The
+// transaction that accepts the reveal has already recorded the scores once.
+function visiblePhase(room, now = Date.now()) {
+  return room.phase === 'reveal' && room.round?.revealAt > now ? 'suspense' : room.phase;
 }
 
 const maxPlayers = 16;
@@ -149,8 +156,8 @@ export function joinRoom(room, { name }) {
 }
 
 export function form(room) {
-  const { code, questions, storiesPerPlayer, phase } = room;
-  return { code, questions, storiesPerPlayer, phase, full: room.players.length >= maxPlayers };
+  const { code, questions, storiesPerPlayer } = room;
+  return { code, questions, storiesPerPlayer, phase: visiblePhase(room), full: room.players.length >= maxPlayers };
 }
 
 export function submitForm(room, { name, answers, submissionId }, collectPhoto) {
@@ -245,15 +252,19 @@ function pick(room, cardId) {
 }
 
 function completeBotVotes(room, card) {
+  // Demonstrate a split decision on the first card: two follow a false lead.
+  const decoy = room.cards.filter(c => c.used).length === 1
+    ? room.players.find(p => p.id !== card.authorId) : null;
   // Show how a stake works from the very first demo round.
   const bettor = room.players.find(p => p.id !== card.authorId &&
     !Object.hasOwn(room.round.votes, p.id) && (p.betsUsed ?? 0) < betLimit);
   for (const bot of room.players) {
     if (Object.hasOwn(room.round.votes, bot.id)) continue;
     const others = room.players.filter(p => p !== bot);
-    const choice = bot.id === card.authorId
-      ? randomInt(room.players.length)
-      : others[randomInt(others.length)].id;
+    let choice;
+    if (bot.id === card.authorId) choice = decoy ? 1 : randomInt(room.players.length);
+    else if (decoy) choice = bot === decoy ? card.authorId : decoy.id;
+    else choice = others[randomInt(others.length)].id;
     vote(room, bot, { cardId: card.id, choice, bet: bot === bettor });
   }
 }
@@ -288,6 +299,12 @@ function reveal(room, action) {
   const { votes } = room.round;
   check(action.force === true || Object.keys(votes).length === room.players.length,
     'Не все успели проголосовать.', 409);
+  const mistake = recordRound(room, card.authorId);
+  if (mistake) {
+    room.round.mistake = mistake;
+    room.round.before = room.players.map(p => p.score);
+    room.round.revealAt = Date.now() + 3000;
+  }
   for (const p of room.players) {
     const hit = votes[p.id] === card.authorId;
     if (room.round.bets?.includes(p.id)) {
@@ -297,6 +314,19 @@ function reveal(room, action) {
     } else if (hit) p.score++;
   }
   room.phase = 'reveal';
+}
+
+function finishGame(room) {
+  room.phase = 'finished';
+  const list = awards(room);
+  if (list.length) {
+    // Reveal the full recap automatically if the host leaves after the game.
+    room.ceremony = { list, step: 0, until: Date.now() + 5 * 60_000 };
+  }
+}
+
+function awardStep(ceremony, now = Date.now()) {
+  return now < ceremony.until ? ceremony.step : ceremony.list.length + 1;
 }
 
 function openBonus(room, cardId) {
@@ -397,8 +427,8 @@ export function act(room, token, action) {
       activeCard(room, action.cardId);
       room.round = null;
       room.turn = (room.turn + 1) % room.players.length;
-      room.phase = room.cards.every(c => c.used) || (room.closing && !counts(room).remaining)
-        ? 'finished' : 'board';
+      if (room.cards.every(c => c.used) || (room.closing && !counts(room).remaining)) finishGame(room);
+      else room.phase = 'board';
       break;
     case 'balance': {
       requireHost();
@@ -411,8 +441,17 @@ export function act(room, token, action) {
     case 'finish':
       requireHost();
       requirePhase(room, 'board');
-      room.phase = 'finished';
+      finishGame(room);
       break;
+    case 'award': {
+      requireHost();
+      requirePhase(room, 'finished');
+      const c = room.ceremony;
+      check(c && action.step === awardStep(c) && action.step <= c.list.length,
+        'Вручение уже перешло дальше.', 409);
+      c.step = action.all === true ? c.list.length + 1 : c.step + 1;
+      break;
+    }
     default:
       throw new GameError('Неизвестное действие.');
   }
@@ -420,7 +459,7 @@ export function act(room, token, action) {
 
 function publicPlayer({ id, name, ready, score, bonusScore = 0, betsUsed = 0, betsWon = 0 }, phase) {
   const info = { id, name, ready, score, bonusScore };
-  if (phase !== 'lobby' && phase !== 'vote') {
+  if (phase !== 'lobby' && phase !== 'vote' && phase !== 'suspense') {
     // Each winning bet adds one extra point and each lost bet subtracts one.
     // Older rooms have no bets, so their original counts still work.
     const correctGuesses = score - bonusScore - betsWon + (betsUsed - betsWon);
@@ -433,6 +472,8 @@ function publicPlayer({ id, name, ready, score, bonusScore = 0, betsUsed = 0, be
 // the list of authors, or any of the private answers that have not been opened.
 export function state(room, token, joinUrl) {
   const { role, player } = identify(room, token);
+  const now = Date.now();
+  const phase = visiblePhase(room, now);
   const me = player ? { id: player.id } : null;
   if (me && room.phase !== 'lobby') me.betsLeft = betLimit - (player.betsUsed ?? 0);
   if (player && !player.ready && room.phase === 'lobby' && !hasImages(room)) me.answers = player.answers;
@@ -453,7 +494,9 @@ export function state(room, token, joinUrl) {
         if (room.phase === 'vote') me.betsLeft--;
       }
     }
-    if (room.phase === 'reveal' || room.phase === 'bonus') {
+    if (room.round.mistake) round.mistake = room.round.mistake;
+    if (phase === 'suspense') round.waitMs = room.round.revealAt - now;
+    if (phase === 'reveal' || phase === 'bonus') {
       round.authorId = authorId;
       round.correct = room.players.filter(p => votes[p.id] === authorId).map(p => p.id);
       round.bets = room.players.filter(p => room.round.bets?.includes(p.id)).map(p => p.id);
@@ -470,21 +513,30 @@ export function state(room, token, joinUrl) {
     }
   }
   const finish = {};
-  if (['board', 'finished'].includes(room.phase)) {
+  if (['board', 'finished'].includes(phase)) {
     const { heard, total, target, remaining } = counts(room);
     finish.extra = remaining;
     finish.attempts = room.players.map(p => total - heard.get(p.id));
     if (room.closing) {
       finish.topics = [...new Set(room.cards.filter(c => !c.used && heard.get(c.authorId) < target).map(c => c.q))];
     }
-  } else if (room.closing && ['reveal', 'bonus'].includes(room.phase)) {
+    if (phase === 'finished' && room.ceremony) {
+      const step = awardStep(room.ceremony, now);
+      const { list } = room.ceremony;
+      finish.ceremony = { step, total: list.length, awards: list.slice(0, step) };
+    }
+  } else if (room.closing && ['reveal', 'bonus'].includes(phase)) {
     finish.last = !counts(room).remaining;
   }
   return {
-    code: room.code, phase: room.phase, questions: room.questions, storiesPerPlayer: room.storiesPerPlayer,
+    code: room.code, phase, questions: room.questions, storiesPerPlayer: room.storiesPerPlayer,
     finish,
     surprises: room.surprises, demo: room.demo, role,
-    players: room.players.map(p => publicPlayer(p, room.phase)),
+    players: room.players.map((p, i) => {
+      const info = publicPlayer(p, phase);
+      if (phase === 'suspense') info.score = room.round.before[i];
+      return info;
+    }),
     me, turnId: room.players[room.turn]?.id ?? null,
     cards: room.cards.map(({ id, q, used }) => ({ id, q, used })),
     round, joinUrl,
