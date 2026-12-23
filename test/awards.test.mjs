@@ -53,8 +53,8 @@ function play() {
 test('Шесть номинаций видны по одной на всех экранах, а ставка считается одной догадкой', () => {
   const { room, host, tokens, expected } = play();
   const before = state(room).players;
-  assert.deepEqual(before.map(p => p.score), [3, 1, 0, 2]);
-  assert.deepEqual(before.map(p => p.predictionScore), [1, 0, 0, 0]);
+  assert.deepEqual(before.map(p => p.score), [2, 1, 0, 2]);
+  assert.deepEqual(before.map(p => p.predictionScore), [0, 0, 0, 0]);
   assert.deepEqual(before.map(p => p.correctGuesses), [2, 1, 0, 1]);
   let saved = room;
   for (let step = 0; step <= expected.length + 1; step++) {

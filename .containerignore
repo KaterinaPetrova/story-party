@@ -16,6 +16,7 @@ public/*
 !public/style.css
 !public/app.js
 !public/game.js
+!public/history.js
 !public/medals.js
 !public/preparation.js
 !public/photos.js

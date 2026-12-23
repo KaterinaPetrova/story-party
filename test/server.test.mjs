@@ -191,8 +191,8 @@ test('Вход по коду, экран без токена и синхронн
   assert.equal(result.round.prediction, author);
   assert.equal(result.round.predictionAwarded, true);
   assert.equal(result.round.correct.length, 2);
-  assert.deepEqual(result.players.map(p => p.score), [1, 1, 1]);
-  assert.deepEqual(result.players.map(p => p.predictionScore).sort(), [0, 0, 1]);
+  assert.deepEqual(result.players.map(p => p.score), result.players.map(p => p.id === author ? 0 : 1));
+  assert.deepEqual(result.players.map(p => p.predictionScore), [0, 0, 0]);
   assert.deepEqual(result.players.map(p => p.correctGuesses).sort(), [0, 1, 1]);
   await host('next', { cardId });
   assert.equal((await screen()).phase, 'board');

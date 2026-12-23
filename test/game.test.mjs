@@ -151,9 +151,9 @@ test('Полная партия с одновременным голосован
   assert.equal(surprises, Math.min(facts.length, 2));
   assert.equal(state(room).phase, 'finished');
   assert.equal(state(room).round, null);
-  assert.deepEqual(state(room).players.map(p => p.score), Array(6).fill(12));
+  assert.deepEqual(state(room).players.map(p => p.score), Array(6).fill(10));
   assert.deepEqual(state(room).players.map(p => p.correctGuesses), Array(6).fill(10));
-  assert.deepEqual(state(room).players.map(p => p.predictionScore), Array(6).fill(2));
+  assert.deepEqual(state(room).players.map(p => p.predictionScore), Array(6).fill(0));
   assert.deepEqual(state(room).players.map(p => p.bonusScore), Array(6).fill(0));
 });
 

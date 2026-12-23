@@ -315,14 +315,8 @@ function reveal(room, action) {
     room.round.revealAt = Date.now() + 3000;
   }
   for (const p of room.players) {
-    // The author's ballot is a prediction, never a guess about their own story.
-    if (p.id === card.authorId) {
-      if (room.round.predictionAwarded) {
-        p.predictionScore = (p.predictionScore ?? 0) + 1;
-        p.score++;
-      }
-      continue;
-    }
+    // recordRound keeps prediction accuracy for the reveal and the oracle award only.
+    if (p.id === card.authorId) continue;
     const ballot = ballotResult(room.round, p.id, card.authorId);
     if (ballot.bet) {
       p.betsUsed = (p.betsUsed ?? 0) + 1;
@@ -478,7 +472,7 @@ function publicPlayer({ id, name, ready, score, bonusScore = 0, predictionScore 
   const info = { id, name, ready, score, bonusScore };
   if (phase !== 'lobby' && phase !== 'vote' && phase !== 'suspense') {
     // Each winning bet adds one extra point and each lost bet subtracts one.
-    // Older rooms have no bets, so their original counts still work.
+    // Older rooms retain their earned forecast points, separate from correct guesses.
     const correctGuesses = score - bonusScore - predictionScore - betsWon + (betsUsed - betsWon);
     Object.assign(info, { correctGuesses, predictionScore, betsUsed, betsWon });
   }

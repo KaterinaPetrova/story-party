@@ -29,7 +29,7 @@ function setup(n = 6) {
   return { room, host, tokens, ids, card, cardId, vote, guesses };
 }
 
-test('Прогноз на себя даёт одно очко и не считается угадыванием автора. Бонус начисляется отдельно', () => {
+test('Точный прогноз на себя даёт номинацию без очков. Автор может заработать очко за новость в свой ход', () => {
   const { room, host, tokens, ids, card, cardId, vote, guesses } = setup();
   card.surprise = facts[0];
   for (const invalid of [0, 2, 'unknown', null]) {
@@ -48,19 +48,19 @@ test('Прогноз на себя даёт одно очко и не счита
   assert.equal(round.prediction, ids[0]);
   assert.equal(round.predictionAwarded, true);
   assert.deepEqual(round.correct, ids.slice(1, 4));
-  assert.deepEqual(players.map(p => p.score), [1, 1, 1, 1, 0, 0]);
+  assert.deepEqual(players.map(p => p.score), [0, 1, 1, 1, 0, 0]);
   assert.deepEqual(players.map(p => p.correctGuesses), [0, 1, 1, 1, 0, 0]);
   assert.deepEqual(oracle(saved), { kind: 'oracle', ids: [ids[0]], value: 1 });
   assert.deepEqual(awards(saved).find(a => a.kind === 'detective').ids, ids.slice(1, 4));
   act(saved, host, { type: 'bonus', cardId });
   act(saved, tokens[0], { type: 'guess', cardId, choice: facts[0].correct });
   const author = state(saved).players[0];
-  assert.deepEqual([author.score, author.predictionScore, author.bonusScore, author.correctGuesses], [2, 1, 1, 0]);
+  assert.deepEqual([author.score, author.predictionScore, author.bonusScore, author.correctGuesses], [1, 0, 1, 0]);
   act(saved, host, { type: 'next', cardId });
   assert.deepEqual(state(reload(saved)).players[0], author);
 });
 
-test('Прогноз на друга сравнивается со всеми именами. При счёте 2–1–1–1 достаточно двух голосов', () => {
+test('Точный прогноз на друга учитывается для номинации без очков. Ставка даёт один голос', () => {
   for (const [choices, won, tie] of [
     [[0, 1, 1, 5, 4], true, false],  // Player 1 bets on the author, still a single vote.
     [[0, 1, 1, 0, 0], false, false], // The most popular wrong guess loses to the author.
@@ -77,14 +77,15 @@ test('Прогноз на друга сравнивается со всеми и
     assert.equal(round.prediction, ids[1]);
     assert.equal(round.predictionAwarded, won);
     assert.equal(Boolean(round.predictionTie), tie);
-    assert.equal(players[0].score, Number(won));
-    assert.equal(players[0].predictionScore, Number(won));
+    assert.equal(players[0].score, 0);
+    assert.equal(players[0].predictionScore, 0);
     assert.equal(players[0].correctGuesses, 0);
+    if (won) assert.deepEqual(players.map(p => p.score), [0, 2, 0, 0, 0, 0]);
     assert.equal(Boolean(oracle(room)), won);
   }
 });
 
-test('При счёте 3–2–1 за автора, Катю и Лёшу выигрывает только «Меня угадают»', () => {
+test('При счёте 3–2–1 за автора, Катю и Лёшу сбывается только «Меня угадают»', () => {
   for (const candidate of [0, 1, 2]) {
     const { room, host, ids, tokens, cardId, vote, guesses } = setup(7);
     room.players[1].name = 'Катя';
@@ -95,14 +96,15 @@ test('При счёте 3–2–1 за автора, Катю и Лёшу выи
     const view = state(room, tokens[0]);
     assert.equal(view.round.predictionAwarded, candidate === 0);
     assert.equal(view.round.correct.length, 3);
-    assert.equal(view.players[0].score, candidate === 0 ? 1 : 0);
-    const forecast = stage(view).split('<tfoot>')[1];
-    assert.match(forecast, candidate === 0 ? /Себя[\s\S]*Верно, \+1/ : /Мимо, 0/);
+    assert.equal(view.players[0].score, 0);
+    const forecast = stage(view).split('<tfoot>')[1].split('</tfoot>')[0];
+    assert.match(forecast, candidate === 0 ? /Прогноз сбылся/ : /Прогноз не сбылся/);
+    assert.doesNotMatch(forecast, /\+1|Мимо, 0/);
     assert.match(forecast, /Игрок 0 \(3 из 6\)/);
     act(room, host, { type: 'next', cardId });
     act(room, host, { type: 'finish' });
     const results = final(state(room, host), false);
-    assert.equal(results.includes('Прогнозы +1'), candidate === 0);
+    assert.doesNotMatch(results, /Прогнозы \+/);
   }
 });
 
@@ -113,7 +115,7 @@ test('На фото и в истории только автор может вы
     const author = () => stage(state(room, tokens[0]));
     assert.match(author(), /Меня угадают/);
     assert.match(author(), /Выберут другого/);
-    assert.doesNotMatch(author(), /id="bet"|сколько человек|class="numbers"/);
+    assert.doesNotMatch(author(), /id="bet"|сколько человек|class="numbers"|Получите \+1/);
     for (const token of [null, host, tokens[1]]) {
       assert.doesNotMatch(stage(state(room, token)), /Меня угадают|Выберут другого|Подставь друга/);
     }
@@ -121,7 +123,7 @@ test('На фото и в истории только автор может вы
     assert.match(author(), /Ваш прогноз — Игрок 1/);
     guesses([0, 1, 1, 0, 4]);
     act(room, host, { type: 'reveal', cardId });
-    assert.doesNotMatch(author(), /ничья/i);
+    assert.doesNotMatch(author(), /ничья|Для \+1 нужен один лидер/i);
     assert.match(author(), /Игрок 0 и Игрок 1 делят первое место — по 2 голоса/);
     assert.match(stage(state(room, host)), /<tfoot>[\s\S]*Автор[\s\S]*Прогноз[\s\S]*Игрок 1/);
   }
@@ -139,7 +141,7 @@ test('Пропущенный прогноз не приносит очка, да
   assert.equal(oracle(room), undefined);
 });
 
-test('При коллективном заблуждении прогноз и очко скрыты до конца паузы и начисляются лишь раз', t => {
+test('При коллективном заблуждении прогноз скрыт до конца паузы и учитывается для номинации ровно раз', t => {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
   const { room, host, ids, tokens, cardId, vote, guesses } = setup();
@@ -163,12 +165,28 @@ test('При коллективном заблуждении прогноз и �
   const shown = state(saved);
   assert.deepEqual(shown.round.mistake, { playerId: ids[1], count: 3, total: 5 });
   assert.equal(shown.round.predictionAwarded, true);
-  assert.equal(shown.players[0].predictionScore, 1);
-  assert.deepEqual(shown.players.map(p => p.score), [1, 1, 0, 0, 0, 1]);
+  assert.equal(shown.players[0].predictionScore, 0);
+  assert.deepEqual(shown.players.map(p => p.score), [0, 1, 0, 0, 0, 1]);
   const after = reload(saved);
   assert.throws(() => act(after, host, { type: 'reveal', cardId }), { status: 409 });
   assert.deepEqual(state(after).players, shown.players);
   assert.deepEqual(oracle(after), { kind: 'oracle', ids: [ids[0]], value: 1 });
+});
+
+test('В сохранённой партии старые очки за прогноз остаются в счёте, новые прогнозы его не меняют', () => {
+  const { room, host, ids, cardId, vote, guesses } = setup();
+  Object.assign(room.players[0], { score: 6, predictionScore: 2, bonusScore: 1, betsUsed: 1, betsWon: 1 });
+  vote(0, ids[1]);
+  guesses([0, 1, 1, 5, 4], 1);
+  const saved = reload(room);
+  act(saved, host, { type: 'reveal', cardId });
+  assert.equal(state(saved).round.predictionAwarded, true);
+  act(saved, host, { type: 'next', cardId });
+  act(saved, host, { type: 'finish' });
+  const { players } = state(reload(saved));
+  const author = players[0];
+  assert.deepEqual([author.score, author.predictionScore, author.bonusScore, author.correctGuesses], [6, 2, 1, 2]);
+  assert.deepEqual([players[1].score, players[1].correctGuesses], [2, 1]);
 });
 
 test('Сохранённые числовые прогнозы, включая ноль, дают только номинацию за точность', () => {

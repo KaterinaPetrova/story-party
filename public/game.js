@@ -19,7 +19,7 @@ function scores(s) {
     const stories=p.correctGuesses ?? p.score-bonus-forecasts
     const attempts=s.finish.attempts[s.players.indexOf(p)]
     const bets=p.betsUsed?` · Удачных ставок ${p.betsWon} из ${p.betsUsed}`:''
-    const extras=[forecasts?'Прогнозы +'+forecasts:'',bonus||finished&&s.surprises?'Бонусы +'+bonus:''].filter(Boolean)
+    const extras=[forecasts?'По прежним правилам +'+forecasts+' за прогнозы':'',bonus||finished&&s.surprises?'Бонусы +'+bonus:''].filter(Boolean)
     if(finished) extras.unshift(`Угадано ${stories} из ${attempts}${bets}`)
     const detail=extras.join(' · ')
     return `<div class="person"><span class="rank">${place}</span>${avatar(s,p)}<span class="name">${esc(p.name)}${s.me?.id===p.id&&!s.demo?' (вы)':''}${detail?`<small class="score-detail">${detail}</small>`:''}</span><b>${signedScore(p.score)}</b></div>`
@@ -77,7 +77,7 @@ function predictionControls(s) {
       ${namesForVote(s)}
       ${btn('predictBack','Назад к выбору','link muted')}
     </div>
-    <span class="muted">Получите +1, если выбранное имя наберёт больше голосов, чем любое другое.</span>
+    <span class="muted">Прогноз для забавы. На счёт он не влияет.</span>
   </div>`
 }
 
@@ -129,14 +129,14 @@ function forecastReason(s) {
     total++
     counts.set(choice,(counts.get(choice)||0)+1)
   }
-  if(!total) return 'Никто не проголосовал. За прогноз 0 очков.'
+  if(!total) return 'Никто не проголосовал.'
   const max=Math.max(...counts.values())
   const leaders=s.players.filter(p=>counts.get(p.id)===max).map(p=>p.name)
   if(leaders.length>1) {
     const names=leaders.slice(0,-1).join(', ')+' и '+leaders.at(-1)
-    return `${esc(names)} делят первое место — по ${max} ${plural(max,'голосу','голоса','голосов')}. Для +1 нужен один лидер.`
+    return `${esc(names)} делят первое место — по ${max} ${plural(max,'голосу','голоса','голосов')}.`
   }
-  return `Больше всего голосов — ${esc(leaders[0])} (${max} из ${total}).`
+  return `<strong>${r.predictionAwarded?'Прогноз сбылся':'Прогноз не сбылся'}.</strong> Больше всего голосов — ${esc(leaders[0])} (${max} из ${total}).`
 }
 
 function voteTable(s) {
@@ -156,7 +156,6 @@ function voteTable(s) {
   const numeric=typeof r.prediction==='number'
   const target=r.prediction===undefined?'Пропуск':numeric?String(r.prediction):
     r.prediction===author.id?'Себя':name(s,r.prediction)
-  const decided=r.prediction!==undefined && !numeric && !r.predictionTie && r.voted>1
   return `<section class="panel vote-table" aria-labelledby="breakdown-title">
     <h2 id="breakdown-title">Кто за кого</h2>
     <table aria-labelledby="breakdown-title">
@@ -166,7 +165,7 @@ function voteTable(s) {
         <tr class="prediction-row">
           <th scope="row"><small>Автор</small>${who(author)}</th>
           <td colspan="2"><small>Прогноз</small><b>${target}</b></td>
-          <td>${resultMark(r.predictionAwarded?1:0,decided)}</td>
+          <td class="no-stake" aria-label="Прогноз без очков">—</td>
         </tr>
         <tr><td class="prediction-note" colspan="4">${forecastReason(s)}</td></tr>
       </tfoot>
@@ -174,8 +173,30 @@ function voteTable(s) {
   </section>`
 }
 
+function bonusNotice(s) {
+  const recipient=s.me?.id===s.turnId?'Отвечаете вы':'Отвечает '+name(s,s.turnId)
+  return `<div class="bonus-splash" aria-hidden="true">
+    <svg viewBox="0 0 96 94" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M12 32l-7-5m14-4-2-9m61 12 3-9m4 18 7-5"/>
+      <rect x="17" y="52" width="62" height="37" rx="5" fill="#fa503f"/>
+      <path fill="#fffefa" d="M41 52h14v37H41z"/>
+      <path class="prize-star" fill="#fffefa" d="M48 13q3 15 16 17-13 2-16 17-3-15-16-17 13-2 16-17Z"/>
+      <g class="prize-lid" fill="#ccb3ff">
+        <path d="M48 41Q19 40 27 28q9-10 21 13 12-23 21-13 8 12-21 13Z"/>
+        <rect x="12" y="41" width="72" height="15" rx="4"/>
+        <path fill="#fffefa" d="M40 41h16v15H40z"/>
+      </g>
+    </svg>
+    <div><strong>Бонусный вопрос!</strong><span>${recipient}</span></div>
+  </div>
+  <div class="bonus">
+    <div role="status"><h3>${icon('gift')} Бонусный вопрос</h3><p>${recipient}</p></div>
+    ${host(s)?btn('bonus','Открыть вопрос','yellow'):'<span class="muted">Ведущий откроет его после рассказа.</span>'}
+  </div>`
+}
+
 function reveal(s,story) {
-  const {round:r,me}=s
+  const r=s.round
   const p=player(s,r.authorId)
   const twist=r.mistake
   return `<div class="reveal-layout">
@@ -187,8 +208,7 @@ function reveal(s,story) {
     </section>
     ${voteTable(s)}
     <div class="reveal-actions center stack">
-      ${r.surprise?`<div class="bonus"><h3>${icon('gift')} ${me?.id===s.turnId?'Ваш бонусный вопрос!':name(s,s.turnId)+', у вас бонусный вопрос!'}</h3>
-        ${host(s)?btn('bonus','Открыть вопрос','yellow'): '<p>Ведущий откроет его после рассказа.</p>'}</div>`:''}
+      ${r.surprise?bonusNotice(s):''}
       ${host(s)?r.surprise?btn('next','Пропустить вопрос','link muted'):nextButton(s):''}
     </div>
   </div>`
@@ -199,21 +219,23 @@ function quiz(s) {
   const answered=Object.hasOwn(q,'guess')
   const mine=s.me?.id===s.turnId
   const canAnswer=mine&&!answered
-  const result=q.guess===null?'Разгадка':q.guess===q.correct?'Верно!':'Вот как было на самом деле'
+  const result=q.guess===null?'Разгадка':q.guess===q.correct?'Верно!':'В этот раз мимо'
   const credit=s.round.bonusAwarded?(mine?'Вам +1 очко':name(s,s.turnId)+' получает +1 очко'):'0 очков'
   return `<div class="page stage quiz">
     <div class="spread"><h1>${icon('gift')} Бонусный вопрос</h1><span class="pill">${answered?(s.round.bonusAwarded?'+1 очко':'0 очков'):'За верный ответ +1'}</span></div>
     <section class="panel stack">
       <p class="tagline">${mine?'Ваш вопрос':'Отвечает '+name(s,s.turnId)}</p>
       <h2>${esc(q.question)}</h2>
-      ${(canAnswer||answered)?`<div class="options">${q.options.map((option,i)=>{
-        const right=q.correct===i, guessed=q.guess===i
+      <div class="options">${q.options.map((option,i)=>{
+        const right=answered&&q.correct===i, guessed=answered&&q.guess===i
         const style=right?'right':guessed?'miss':''
-        const label=`<span class="index tone${i}">${'АБВ'[i]}</span><span class="name">${esc(option)}</span>
+        const verdict=[guessed?(mine?'Ваш выбор':'Выбор игрока'):'',right?'Верный ответ':''].filter(Boolean).join(' · ')
+        const label=`<span class="index tone${i}">${'АБВ'[i]}</span>
+          <span class="name">${esc(option)}${verdict?`<small>${verdict}</small>`:''}</span>
           ${right?icon('check'):guessed?icon('close'):''}`
         return canAnswer?`<button class="btn option" data-do="guess" data-value="${i}">${label}</button>`:
           `<div class="answer-option option ${style}">${label}</div>`
-      }).join('')}</div>`:''}
+      }).join('')}</div>
       ${answered?`<div class="explanation" role="status"><h3>${result}${s.round.bonusAwarded?' '+credit:''}</h3><p>${esc(q.detail)}</p>
         <a class="link muted" target="_blank" rel="noopener noreferrer" href="${esc(q.source)}">${esc(q.outlet)} ↗</a></div>`:
         `<p class="muted">${s.demo?'Игрок выбирает ответ автоматически…':!mine?'Ждём ответа с телефона игрока.':'Выберите один вариант.'}</p>`}
@@ -221,6 +243,26 @@ function quiz(s) {
     ${host(s)?`<div class="line quiz-actions">${answered?nextButton(s):s.demo?btn('demoGuess','Показать ответ игрока','yellow'):btn('showAnswer','Открыть ответ без очков','link muted')+btn('next','Пропустить','link muted')}</div>`:''}
   </div>`
 }
+function personalResult(s) {
+  if(s.phase!=='reveal' || s.role!=='player' || !s.me) return ''
+  const {round:r,me}=s
+  const banner=(tone,symbol,title,detail,amount='')=>`<div class="my-result ${tone}" role="status">
+    ${icon(symbol)}<div><strong>${title}</strong><p>${detail}</p></div>${amount?`<b>${amount}</b>`:''}</div>`
+  if(me.isAuthor) {
+    const known=typeof r.prediction==='string' && !r.predictionTie && r.voted>1
+    const title=known?(r.predictionAwarded?'Прогноз сбылся!':'Прогноз не сбылся'):'Вы автор!'
+    return banner('author-result','chat',title,'Прогноз на счёт не влияет')
+  }
+  const vote=r.ballots?.find(b=>b.playerId===me.id)
+  if(!vote) return ''
+  const author='Автор — '+name(s,r.authorId)
+  if(vote.choice===null) return banner('pass','time','Вы пропустили ход',author,'0')
+  const hit=vote.points>0
+  const detail=(hit?author:'Ваш выбор — '+name(s,vote.choice)+'. '+author)+(vote.bet?' · Ставка ×2':'')
+  return banner(hit?'hit':'miss',hit?'check':'close',hit?'Вы угадали!':'В этот раз мимо',detail,
+    hit?'+'+vote.points:signedScore(vote.points))
+}
+
 export function stage(s) {
   if(s.phase==='suspense') return suspense(s)
   if(s.phase==='bonus') return quiz(s)
@@ -232,7 +274,7 @@ export function stage(s) {
       <button class="link photo-retry" type="button" data-do="retryPhoto" hidden>Загрузить снимок ещё раз</button>`:
     `<h2 class="${r.answer.length>85?'long':''}">«${esc(r.answer)}»</h2>`
   const story=`<div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p>${content}</div>`
-  return `<div class="page stage${s.phase==='reveal'?' reveal-stage':''}${photo?' photo-stage':''}"><div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
+  return `<div class="page stage${s.phase==='reveal'?' reveal-stage':''}${photo?' photo-stage':''}">${personalResult(s)}<div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
     ${s.phase==='vote'?story+vote(s):reveal(s,story)}</div>`
 }
 const titles={

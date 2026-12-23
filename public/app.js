@@ -1,4 +1,5 @@
-import { icon, esc, btn, submit, questions, yearQuestions, sameQuestion, library, groups, rules, plural } from './ui.js'
+import { icon, esc, btn, submit, questions, yearQuestions, sameQuestion, library, groups, rules, plural, meetQuestions, presets, presetCards } from './ui.js'
+import { hasHostedRooms, loadHostedRooms, hostedRoomRow, matchPreset } from './history.js'
 import { board, stage, final } from './game.js'
 import { setupPhotoFields, validatePhotoFields } from './photos.js'
 import { lobby, roster, invite, preview, questionHelp, questionnaire, waiting, ticketView } from './preparation.js'
@@ -70,26 +71,41 @@ function showHome() {
   if (document.body.hasAttribute('data-guest')) {
     $('[data-do=create]').remove()
     $('[data-do=demo]').remove()
-  }
+    $('.quick-start').remove()
+  } else $('.quick-sets').innerHTML=presetCards()
   const recent = localStorage.getItem('year-stories/latest')
-  const rooms = myRooms()
-  if (rooms.length===1) {
-    $('#again').innerHTML = `<a class="link" href="/host/${rooms[0]}">${icon('screen')}Моя игра ${rooms[0]}</a>`
-  } else if (rooms.length) {
-    $('#again').innerHTML = btn('myGames','Мои игры · '+rooms.length,'link','screen')
+  if (!document.body.hasAttribute('data-guest') && hasHostedRooms(localStorage)) {
+    $('#again').innerHTML = btn('myGames','Мои игры','link','screen')
   }
   if (/^[A-Z]{5}$/.test(recent) && localStorage.getItem(key(recent))) {
     $('#again').insertAdjacentHTML('beforeend',`<a class="link" href="/room/${recent}">${icon('enter')}Вернуться в игру ${recent}</a>`)
   }
 }
-function setup(initial='friends') {
+async function showGames() {
+  open('Мои игры',`<p class="muted">Игры, которые вы создали в этом браузере. Можно открыть комнату или создать новую с теми же вопросами и пустыми анкетами.</p>
+    <div id="saved-games" class="stack" aria-live="polite">Загружаем игры…</div>`)
+  const list=$('#saved-games')
+  const rooms=await loadHostedRooms(localStorage,request)
+  if(!list.isConnected) return
+  const active=rooms.filter(room=>room.phase!=='finished')
+  const finished=rooms.filter(room=>room.phase==='finished')
+  list.innerHTML=rooms.length?
+    active.map(hostedRoomRow).join('')+(finished.length?'<h3>Завершённые</h3>'+finished.map(hostedRoomRow).join(''):''):
+    '<p>Здесь появятся созданные вами игры. Демо в список не попадают.</p>'
+  list.querySelectorAll('[data-do=repeat]').forEach(button=>{
+    const room=rooms.find(r=>r.code===button.dataset.id)
+    button.onclick=()=>setup(matchPreset(room.questions)?.id || 'copy',room)
+  })
+}
+function setup(initial='meet',source=null) {
+  const sets=presets.slice()
+  if(initial==='copy') sets.unshift({id:'copy', title:'Из '+source.code, topics:source.questions})
   open('Создать игру',`
     <form id="create" class="stack">
-      <p class="hint">Отправьте анкету друзьям заранее. Запустить игру можно в день встречи.</p>
+      <p class="hint">${source?'Из игры '+esc(source.code)+' взяли только вопросы и настройки. У новой комнаты будет свой код.':'Отправьте анкету друзьям заранее. Игру можно запустить в день встречи.'}</p>
       <section>
         <div class="presets" role="group" aria-label="Набор вопросов">
-          <button type="button" data-preset="friends">Для друзей · 6</button>
-          <button type="button" data-preset="year">Итоги года · 10</button>
+          ${sets.map(({id,title,topics,adult})=>`<button type="button" data-preset="${id}">${esc(title)}${adult?' 18+':''} · ${topics.length}</button>`).join('')}
         </div>
         <div class="spread"><strong>Вопросы для всех</strong><span id="amount" class="muted"></span></div>
         <p class="muted">Нажмите на тему, чтобы изменить вопрос или выбрать тип ответа.</p>
@@ -104,18 +120,23 @@ function setup(initial='friends') {
       <p class="muted joinhint">В подборке необычные новости 2026 года. Отвечает только тот, чей ход. За верный ответ игрок получает ещё одно очко.</p>
       ${submit('Создать анкету для игры')}
     </form>`)
-  const drafts = { friends:{topics:questions}, year:{topics:yearQuestions} }
+  const drafts = Object.fromEntries(sets.map(set=>[set.id,{topics:set.topics}]))
+  const surprises=$('#create [name=surprises]')
+  if(source) {
+    drafts[initial]={topics:source.questions,limit:source.storiesPerPlayer,surprises:source.surprises!==false}
+  }
   const buttons = [...$('#create').querySelectorAll('[data-preset]')]
   let active
   function choose(name) {
     if (name===active) return
-    // Keep edits and card limits independent when comparing the two sets.
+    // Keep edits and card limits independent when comparing sets.
     const limit=$('#limit')
-    if (active) drafts[active]={topics:currentTopics(),limit:limit.value}
+    if (active) drafts[active]={topics:currentTopics(),limit:limit.value,surprises:surprises.checked}
     active=name
     buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===active)))
     $('#topics').replaceChildren()
     const draft=drafts[active]
+    surprises.checked=draft.surprises!==false
     draft.topics.forEach(q=>addTopic(q))
     limit.value=draft.limit || draft.topics.length
     hint()
@@ -132,10 +153,11 @@ function currentTopics() {
 }
 function selectTopics() {
   const current = currentTopics()
-  const builtins = [...questions,...yearQuestions,...library]
+  const builtins = [...meetQuestions,...questions,...yearQuestions,...library]
   const custom = current.filter(q=>!builtins.some(item=>sameQuestion(q,item)))
   const pool = [...custom,...builtins]
-  const yearStart = custom.length + questions.length
+  const friendsStart = custom.length + meetQuestions.length
+  const yearStart = friendsStart + questions.length
   const first = yearStart + yearQuestions.length
   const selected = new Set(current.map(q=>pool.findIndex(item=>sameQuestion(q,item))))
   const picker = document.createElement('dialog')
@@ -152,8 +174,9 @@ function selectTopics() {
       <button type="button" class="smallbtn round" aria-label="Закрыть без изменений">${icon('close')}</button></div>
     <div class="spread picker-status"><b aria-live="polite"></b><button type="button" class="clear-all link muted">Снять все</button></div>
     <div class="catalog">${custom.length?section('Свои вопросы',0,custom.length):''}
-      ${section('Для друзей',custom.length,yearStart)}
-      ${section('Итоги года',yearStart,first)}
+      ${section('Знакомство',custom.length,friendsStart)}
+      ${section('Для друзей',friendsStart,yearStart)}
+      ${section('Новый год · Итоги года',yearStart,first)}
       ${groups.map((heading,i)=>section(heading,first+6*i,first+6*i+6)).join('')}
     </div>
     <button class="btn yellow wide" type="button">Применить</button>`
@@ -256,6 +279,7 @@ function message(e) {
 function remember({code,token},role='player',demo=false) {
   const asHost=role==='host'
   localStorage.setItem(asHost?hostKey(code):key(code),token)
+  if(asHost && demo) localStorage.setItem('year-stories/demo/'+code,'1')
   if(asHost&&!demo) localStorage.setItem(hostIndex,[code,...myRooms()].join(','))
   if(!demo) localStorage.setItem(asHost?'year-stories/latest-host':'year-stories/latest',code)
   if(asHost) location.assign('/host/'+code)
@@ -301,7 +325,7 @@ function apply(next) {
   }
   if (prev && updated) {
     if(modal.open) modal.close()
-    chime(phase==='reveal'?[523,659,784]:phase==='finished'?[523,659,784,1047]:[659,784])
+    chime(phase==='reveal'?(next.round.surprise?[523,659,784,1047,784,1319]:[523,659,784]):phase==='finished'?[523,659,784,1047]:[659,784])
     window.scrollTo(0,0)
   }
   if (updated || prev.wifi!==next.wifi) {
@@ -334,10 +358,12 @@ function apply(next) {
     }
   } else {
     main.innerHTML = phase==='board'?board(next):phase==='finished'?final(next,screen):stage(next)
+    if(phase==='reveal' && next.round.surprise && (updated || prev?.round?.cardId!==next.round.cardId)) {
+      main.querySelector('.bonus-splash')?.classList.add('play')
+    }
     const last=admin?'year-stories/latest-host':'year-stories/latest'
     if(!screen && phase==='finished' && !awarding(next)) {
       if(localStorage.getItem(last)===code) localStorage.removeItem(last)
-      if(admin) localStorage.setItem(hostIndex,myRooms().filter(c=>c!==code).join(','))
     }
   }
   clearTimeout(demoTimer)
@@ -665,10 +691,10 @@ document.addEventListener('click',e=>{
       img.src=img.src
       break
     }
-    case 'create':setup();break
+    case 'create':setup(value);break
     case 'join':joinForm();break
     case 'retry':location.reload();break
-    case 'myGames':open('Мои игры',myRooms().map(c=>`<a href="/host/${c}" class="btn">${icon('screen')} Игра ${c} ${icon('arrow')}</a>`).join(''));break
+    case 'myGames':showGames();break
     case 'demo':guard(async()=>remember(await request('create',{demo:true,questions}),'host',true));break
     case 'catalog':selectTopics();break
     case 'add':addTopic({title:'',prompt:''},true);break
@@ -728,10 +754,27 @@ document.addEventListener('click',e=>{
 modal.addEventListener('close',()=>modal.replaceChildren())
 window.addEventListener('hashchange',()=>{
   if(mode==='room' && location.hash.startsWith('#join=')) location.reload()
+  if(!mode) openPresetLink()
 })
+function openPresetLink() {
+  const set=presets.find(p=>'#'+p.id===location.hash)
+  if(set && $('[data-do=create]')) setup(set.id)
+}
 if(!code || !['screen','room','host'].includes(mode)) {
   showHome()
-  if(location.pathname==='/' && location.hash==='#year' && $('[data-do=create]')) setup('year')
+  if(location.pathname==='/') openPresetLink()
+  window.addEventListener('pageshow',e=>{
+    if(!e.persisted) return
+    if(modal.open) modal.close()
+    showHome()
+    icons()
+  })
+  window.addEventListener('storage',e=>{
+    if([hostIndex,'year-stories/latest','year-stories/latest-host'].includes(e.key)) {
+      showHome()
+      icons()
+    }
+  })
 }
 else if(!isCode(code)) pageNotice('Проверьте ссылку','Код игры состоит из пяти латинских букв.')
 else if(mode==='room' && location.hash.startsWith('#join=')) redeem(location.hash.slice(6))

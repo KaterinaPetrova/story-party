@@ -59,7 +59,7 @@ test('Коллективное заблуждение. Три секунды д�
   assert.equal(shown.round.predictionAwarded, true);
   assert.deepEqual(shown.round.correct, [ids[1]]);
   assert.deepEqual(new Set(shown.round.bets), new Set([ids[1], ids[2]]));
-  assert.deepEqual(shown.players.map(p => p.score), [1, 2, -1, 0]);
+  assert.deepEqual(shown.players.map(p => p.score), [0, 2, -1, 0]);
   assert.deepEqual(shown.players.map(p => p.betsUsed), [0, 1, 1, 0]);
   assert.equal(state(restored, tokens[2]).me.betsLeft, 2);
   // Successive reads and a fresh load of the original snapshot must agree.
