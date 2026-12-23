@@ -41,13 +41,14 @@ test('«Я тебя знаю!» Ставка видна только игрок�
   act(saved, tokens[2], { ...ballot, choice: ids[3] });
   act(saved, tokens[3], { ...ballot, bet: false });
   act(saved, tokens[4], { type: 'vote', cardId, choice: ids[1] });
-  act(saved, tokens[0], { type: 'vote', cardId, choice: 2 });
+  act(saved, tokens[0], { type: 'vote', cardId, choice: ids[2] });
   assert.deepEqual(state(saved).players, before.players);
   act(saved, host, { type: 'reveal', cardId });
   const { round, players } = state(saved);
   assert.deepEqual(new Set(round.bets), new Set([ids[1], ids[2]]));
   assert.deepEqual(round.correct, [ids[1], ids[3]]);
-  assert.equal(round.prediction, 2);
+  assert.equal(round.prediction, ids[2]);
+  assert.equal(round.predictionAwarded, false);
   assert.deepEqual(players.map(p => p.score), [0, 2, -1, 1, 0]);
   assert.deepEqual(players.map(p => p.correctGuesses), [0, 1, 0, 1, 0]);
   assert.deepEqual(players.map(p => p.betsUsed), [0, 1, 1, 0, 0]);
@@ -62,7 +63,7 @@ test('Ошибки и повторная отправка не расходую�
   act(room, host, { type: 'pick', cardId });
   const bet = { type: 'vote', cardId, choice: ids[0], bet: true };
   assert.throws(() => act(room, host, bet), GameError);
-  assert.throws(() => act(room, tokens[0], { ...bet, choice: 1 }), { status: 400 });
+  assert.throws(() => act(room, tokens[0], { ...bet, choice: ids[1] }), { status: 400 });
   assert.equal(state(room, tokens[0]).me.betsLeft, 3);
   for (const invalid of [{ choice: ids[1] }, { choice: 'unknown' }, { cardId: cards[1].id }, { bet: 'true' }]) {
     assert.throws(() => act(room, tokens[1], { ...bet, ...invalid }), GameError);

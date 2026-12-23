@@ -262,7 +262,7 @@ function completeBotVotes(room, card) {
     if (Object.hasOwn(room.round.votes, bot.id)) continue;
     const others = room.players.filter(p => p !== bot);
     let choice;
-    if (bot.id === card.authorId) choice = decoy ? 1 : randomInt(room.players.length);
+    if (bot.id === card.authorId) choice = decoy?.id ?? room.players[randomInt(room.players.length)].id;
     else if (decoy) choice = bot === decoy ? card.authorId : decoy.id;
     else choice = others[randomInt(others.length)].id;
     vote(room, bot, { cardId: card.id, choice, bet: bot === bettor });
@@ -281,8 +281,8 @@ function vote(room, player, action) {
   check(typeof bet === 'boolean', 'Проверьте ставку.');
   if (player.id === card.authorId) {
     check(!bet, 'На свой прогноз поставить нельзя.');
-    check(Number.isInteger(choice) && choice >= 0 && choice < room.players.length,
-      'Попробуйте угадать, сколько человек вас узнают.');
+    check(room.players.some(p => p.id === choice),
+      'Выберите себя или другого игрока. Если видите числа, обновите страницу.');
   } else {
     check(choice !== player.id && room.players.some(p => p.id === choice),
       'Выберите другого игрока.');
@@ -306,6 +306,14 @@ function reveal(room, action) {
     room.round.revealAt = Date.now() + 3000;
   }
   for (const p of room.players) {
+    // The author's ballot is a prediction, never a guess about their own story.
+    if (p.id === card.authorId) {
+      if (room.round.predictionAwarded) {
+        p.predictionScore = (p.predictionScore ?? 0) + 1;
+        p.score++;
+      }
+      continue;
+    }
     const hit = votes[p.id] === card.authorId;
     if (room.round.bets?.includes(p.id)) {
       p.betsUsed = (p.betsUsed ?? 0) + 1;
@@ -457,13 +465,13 @@ export function act(room, token, action) {
   }
 }
 
-function publicPlayer({ id, name, ready, score, bonusScore = 0, betsUsed = 0, betsWon = 0 }, phase) {
+function publicPlayer({ id, name, ready, score, bonusScore = 0, predictionScore = 0, betsUsed = 0, betsWon = 0 }, phase) {
   const info = { id, name, ready, score, bonusScore };
   if (phase !== 'lobby' && phase !== 'vote' && phase !== 'suspense') {
     // Each winning bet adds one extra point and each lost bet subtracts one.
     // Older rooms have no bets, so their original counts still work.
-    const correctGuesses = score - bonusScore - betsWon + (betsUsed - betsWon);
-    Object.assign(info, { correctGuesses, betsUsed, betsWon });
+    const correctGuesses = score - bonusScore - predictionScore - betsWon + (betsUsed - betsWon);
+    Object.assign(info, { correctGuesses, predictionScore, betsUsed, betsWon });
   }
   return info;
 }
@@ -498,10 +506,16 @@ export function state(room, token, joinUrl) {
     if (phase === 'suspense') round.waitMs = room.round.revealAt - now;
     if (phase === 'reveal' || phase === 'bonus') {
       round.authorId = authorId;
-      round.correct = room.players.filter(p => votes[p.id] === authorId).map(p => p.id);
+      round.correct = room.players.filter(p => p.id !== authorId && votes[p.id] === authorId).map(p => p.id);
       round.bets = room.players.filter(p => room.round.bets?.includes(p.id)).map(p => p.id);
       if (surprise) round.surprise = true;
-      if (Object.hasOwn(votes, authorId)) round.prediction = votes[authorId];
+      if (Object.hasOwn(votes, authorId)) {
+        round.prediction = votes[authorId];
+        if (typeof round.prediction === 'string') {
+          round.predictionAwarded = Boolean(room.round.predictionAwarded);
+          if (room.round.predictionTie) round.predictionTie = true;
+        }
+      }
     }
     if (room.phase === 'bonus') {
       const { question, options, correct, detail, source, outlet } = surprise;

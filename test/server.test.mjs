@@ -177,8 +177,8 @@ test('Вход по коду, экран без токена и синхронн
   assert.ok(ballots.every(b => b.role === 'player' && b.me));
   const author = ballots.find(s => s.me.isAuthor).me.id;
   assert.equal((await screen()).round.authorId, undefined);
-  await Promise.all(ballots.map(({ me }, i) => action(i, 'vote', {
-    cardId, choice: me.isAuthor ? 0 : author,
+  await Promise.all(ballots.map((_, i) => action(i, 'vote', {
+    cardId, choice: author,
   })));
   assert.equal((await screen()).round.voted, 3);
   const simultaneous = await Promise.all([0, 1].map(() => fetch(base + '/api/action', {
@@ -188,9 +188,12 @@ test('Вход по коду, экран без токена и синхронн
   assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
   const result = await screen();
   assert.equal(result.round.authorId, author);
-  assert.equal(result.round.prediction, 0);
+  assert.equal(result.round.prediction, author);
+  assert.equal(result.round.predictionAwarded, true);
   assert.equal(result.round.correct.length, 2);
-  assert.deepEqual(result.players.map(p => p.score).sort(), [0, 1, 1]);
+  assert.deepEqual(result.players.map(p => p.score), [1, 1, 1]);
+  assert.deepEqual(result.players.map(p => p.predictionScore).sort(), [0, 0, 1]);
+  assert.deepEqual(result.players.map(p => p.correctGuesses).sort(), [0, 1, 1]);
   await host('next', { cardId });
   assert.equal((await screen()).phase, 'board');
 });

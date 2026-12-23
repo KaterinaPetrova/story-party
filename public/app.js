@@ -688,9 +688,17 @@ document.addEventListener('click',e=>{
       confirmAction('Все в сборе?',`В игре ${state.players.length} ${plural(state.players.length,'участник','участника','участников')}. После старта отправить новую анкету уже не получится.`,'Начать игру','startYes');break
     case 'startYes':act('start');break
     case 'pick':act('pick',{cardId:id});break
+    case 'predictFriend':
+    case 'predictBack': {
+      const listing=action==='predictFriend'
+      $('#predict-options').hidden=listing
+      $('#predict-friends').hidden=!listing
+      $(listing?'#predict-friends button':'[data-do=predictFriend]').focus({preventScroll:true})
+      break
+    }
     case 'vote': {
       const bet=!state.me.isAuthor && Boolean($('#bet')?.checked)
-      act('vote',{cardId,choice:state.me.isAuthor?Number(value):value,bet})
+      act('vote',{cardId,choice:value,bet})
       break
     }
     case 'reveal':act('reveal',{cardId});break

@@ -21,7 +21,7 @@ function setup() {
     act(room, host, { type: 'pick', cardId });
     votes.forEach((value, i) => {
       if (value === null) return;
-      const choice = author === i ? value : ids[value];
+      const choice = ids[value];
       act(room, tokens[i], { type: 'vote', cardId, choice, bet: author === 0 && i === 3 });
     });
     act(room, host, { type: 'reveal', cardId, force: true });
@@ -34,7 +34,7 @@ function play() {
   const game = setup();
   const { room, host, ids: [a, b], round } = game;
   assert.throws(() => act(room, host, { type: 'award', step: 0 }), { status: 409 });
-  round(0, [2, 0, null, 0]);
+  round(0, [0, 0, null, 0]);
   round(1, [1, 0, 0, 2]);
   round(2, [2, 3, 0, 0]);
   assert.equal(state(room).finish.ceremony, undefined);
@@ -53,7 +53,8 @@ function play() {
 test('Шесть номинаций видны по одной на всех экранах, а ставка считается одной догадкой', () => {
   const { room, host, tokens, expected } = play();
   const before = state(room).players;
-  assert.deepEqual(before.map(p => p.score), [2, 1, 0, 2]);
+  assert.deepEqual(before.map(p => p.score), [3, 1, 0, 2]);
+  assert.deepEqual(before.map(p => p.predictionScore), [1, 0, 0, 0]);
   assert.deepEqual(before.map(p => p.correctGuesses), [2, 1, 0, 1]);
   let saved = room;
   for (let step = 0; step <= expected.length + 1; step++) {

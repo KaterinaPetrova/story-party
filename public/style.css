@@ -254,8 +254,13 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
 .bet-switch:has(:checked)+.choices .btn{background:#fff0b7}
 .bet-accepted{font-size:15px;padding:8px 14px;border-radius:12px;font-weight:700}
 @media(max-width:375px){.bet-switch{padding:10px;gap:6px}.bet-title{font-size:16px}.bet-title small,#bet-odds{font-size:13px}}
-.numbers{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-.numbers button{width:62px;padding:12px 8px}
+.prediction,#predict-friends{width:100%}
+.prediction{gap:12px}
+.prediction h3{font-size:clamp(22px,2.4vw,32px)}
+#predict-options{justify-content:center;gap:14px;margin:6px 0}
+#predict-friends .link{min-height:42px}
+.prediction-result{display:inline-block;margin-top:8px}
+.prediction-result b{white-space:nowrap}
 .counter{color:var(--muted);gap:7px;margin:6px 0}
 .author{font:800 clamp(22px,2vw,32px) var(--title)}
 .author,.voted,.stack>*{max-width:100%;overflow-wrap:anywhere}
@@ -340,7 +345,8 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
   .ballot{margin-top:27px}.choices{gap:13px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .choices .btn{gap:7px;font-size:16px;padding:9px}
   .choices .avatar{width:29px;height:29px}.avatar{border-width:1.5px}
-  .numbers button{width:50px;min-height:46px}
+  #predict-options{width:min(100%,360px)}
+  #predict-options .btn{width:100%}
   .panel,dialog{padding:18px;border-radius:19px}
   .panel h2{font-size:21px}
   .tiles{gap:9px;grid-template-columns:repeat(auto-fit,minmax(49px,1fr))}

@@ -127,8 +127,9 @@ test('Полная партия с одновременным голосован
     const reveal = { type: 'reveal', cardId };
     assert.throws(() => act(room, host, reveal), { status: 409 });
     tokens.forEach((token, index) => {
-      assert.throws(() => act(room, token, { ...vote, choice: players[index].id }), { status: 400 });
-      const choice = index === author ? 0 : players[author].id;
+      const invalid = index === author ? 0 : players[index].id;
+      assert.throws(() => act(room, token, { ...vote, choice: invalid }), { status: 400 });
+      const choice = players[author].id;
       act(room, token, { ...vote, choice });
       assert.equal(state(room, token).me.vote, choice);
       assert.throws(() => act(room, token, { ...vote, choice }), { status: 409 });
@@ -139,7 +140,9 @@ test('Полная партия с одновременным голосован
     const { round } = state(room);
     assert.equal(round.authorId, players[author].id);
     assert.equal(round.correct.length, players.length - 1);
-    assert.equal(round.prediction, 0);
+    assert.equal(round.prediction, players[author].id);
+    assert.equal(round.predictionAwarded, true);
+    assert.ok(!round.correct.includes(players[author].id));
     if (round.surprise) surprises++;
     assert.throws(() => act(room, host, reveal), { status: 409 });
     assert.throws(() => act(room, host, { type: 'next', cardId: 'old' }), { status: 409 });
@@ -148,7 +151,9 @@ test('Полная партия с одновременным голосован
   assert.equal(surprises, Math.min(facts.length, 2));
   assert.equal(state(room).phase, 'finished');
   assert.equal(state(room).round, null);
-  assert.deepEqual(state(room).players.map(p => p.score), Array(6).fill(10));
+  assert.deepEqual(state(room).players.map(p => p.score), Array(6).fill(12));
+  assert.deepEqual(state(room).players.map(p => p.correctGuesses), Array(6).fill(10));
+  assert.deepEqual(state(room).players.map(p => p.predictionScore), Array(6).fill(2));
   assert.deepEqual(state(room).players.map(p => p.bonusScore), Array(6).fill(0));
 });
 
@@ -240,9 +245,10 @@ test('Игрок угадывает автора и сам отвечает на
   const { room, host, tokens: [first, guest, other] } = setup(3, 3, 1);
   const firstId = room.cards.find(c => c.authorId === room.players[0].id).id;
   act(room, host, { type: 'pick', cardId: firstId });
-  act(room, first, { type: 'vote', cardId: firstId, choice: 0 });
+  act(room, first, { type: 'vote', cardId: firstId, choice: room.players[0].id });
   act(room, host, { type: 'reveal', cardId: firstId, force: true });
-  assert.equal(state(room).round.prediction, 0);
+  assert.equal(state(room).round.prediction, room.players[0].id);
+  assert.equal(state(room).round.predictionAwarded, false);
   assert.deepEqual(state(room).players.map(p => p.score), [0, 0, 0]);
   act(room, host, { type: 'next', cardId: firstId });
   const card = room.cards.find(c => c.authorId === room.players[2].id);
@@ -250,7 +256,7 @@ test('Игрок угадывает автора и сам отвечает на
   const cardId = card.id;
   act(room, guest, { type: 'pick', cardId });
   act(room, guest, { type: 'vote', cardId, choice: card.authorId });
-  act(room, other, { type: 'vote', cardId, choice: 0 });
+  act(room, other, { type: 'vote', cardId, choice: room.players[0].id });
   act(room, host, { type: 'reveal', cardId, force: true });
   assert.deepEqual(state(room).players.map(p => p.score), [0, 1, 0]);
   act(room, host, { type: 'bonus', cardId });
@@ -312,7 +318,11 @@ test('Демо с тремя темами и четырьмя ботами. Го
     act(room, token, { type: 'reveal', cardId });
     if (cardId === cards[0].id) assert.equal(state(room).phase, 'suspense');
     now += 3100;
-    assert.ok([0, 1, 2, 3].includes(state(room).round.prediction));
+    assert.ok(room.players.some(p => p.id === state(room).round.prediction));
+    if (cardId === cards[0].id) {
+      assert.equal(state(room).round.prediction, state(room).round.mistake.playerId);
+      assert.equal(state(room).round.predictionAwarded, true);
+    }
     if (cardId === cards[0].id) assert.equal(state(room).round.surprise, true);
     if (state(room).round.surprise) {
       act(room, token, { type: 'bonus', cardId });

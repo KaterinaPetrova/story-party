@@ -5,25 +5,41 @@ export function recordRound(room, authorId) {
     received: 0, recognized: 0, mistaken: 0, exact: 0, hits: {},
   }]));
   const author = stats[authorId];
-  const wrong = new Map();
+  const counts = new Map();
   let total = 0, correct = 0;
   for (const [voter, choice] of Object.entries(votes)) {
     if (voter === authorId) continue;
     total++;
+    counts.set(choice, (counts.get(choice) ?? 0) + 1);
     if (choice === authorId) {
       correct++;
       const { hits } = stats[voter];
       hits[authorId] = (hits[authorId] ?? 0) + 1;
     } else {
       stats[choice].mistaken++;
-      wrong.set(choice, (wrong.get(choice) ?? 0) + 1);
     }
   }
   author.received += total;
   author.recognized += correct;
-  if (total && votes[authorId] === correct) author.exact++;
-  for (const [playerId, count] of wrong) {
-    if (count >= 2 && count * 2 > total) return { playerId, count, total };
+  if (!total) return;
+  const top = Math.max(...counts.values());
+  const leaders = [...counts.keys()].filter(id => counts.get(id) === top);
+  const prediction = votes[authorId];
+  if (typeof prediction === 'string') {
+    // Predict the single most popular name, including the author's own.
+    if (leaders.length > 1) room.round.predictionTie = true;
+    else if (leaders[0] === prediction) {
+      room.round.predictionAwarded = true;
+      author.exact++;
+    }
+  } else if (prediction === correct) {
+    // Numeric forecasts already saved by an earlier release count for the
+    // nomination only. They never earned points.
+    author.exact++;
+  }
+  // The suspense scene still needs a strict majority, unlike a prediction.
+  if (leaders[0] !== authorId && top >= 2 && top * 2 > total) {
+    return { playerId: leaders[0], count: top, total };
   }
 }
 

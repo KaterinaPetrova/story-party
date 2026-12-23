@@ -15,10 +15,13 @@ function scores(s) {
   return `<div class="standings panel stack"><h3>${icon('trophy')} Счёт</h3><div class="list">${sorted.map((p,i)=>{
     if(!i||p.score!==sorted[i-1].score) place=i+1
     const bonus=p.bonusScore||0
-    const stories=p.correctGuesses ?? p.score-bonus
+    const forecasts=p.predictionScore||0
+    const stories=p.correctGuesses ?? p.score-bonus-forecasts
     const attempts=s.finish.attempts[s.players.indexOf(p)]
     const bets=p.betsUsed?` · Удачных ставок ${p.betsWon} из ${p.betsUsed}`:''
-    const detail=finished?`Угадано ${stories} из ${attempts}${bets}${s.surprises?' · Бонусы +'+bonus:''}`:bonus?'В том числе за бонусы +'+bonus:''
+    const extras=[forecasts?'Прогнозы +'+forecasts:'',bonus||finished&&s.surprises?'Бонусы +'+bonus:''].filter(Boolean)
+    if(finished) extras.unshift(`Угадано ${stories} из ${attempts}${bets}`)
+    const detail=extras.join(' · ')
     return `<div class="person"><span class="rank">${place}</span>${avatar(s,p)}<span class="name">${esc(p.name)}${s.me?.id===p.id&&!s.demo?' (вы)':''}${detail?`<small class="score-detail">${detail}</small>`:''}</span><b>${signedScore(p.score)}</b></div>`
   }).join('')}</div></div>`
 }
@@ -53,6 +56,31 @@ function betSwitch(left) {
   </label>`
 }
 
+function namesForVote(s) {
+  return `<div class="choices">${s.players.filter(p=>p.id!==s.me.id).map(p=>btn('vote',avatar(s,p)+'<span class="name">'+esc(p.name)+'</span>','','',`data-value="${p.id}"`)).join('')}</div>`
+}
+
+function forecast(s,choice,authorId) {
+  if(typeof choice==='number') return String(choice)
+  return choice===authorId?'«Меня угадают»':name(s,choice)
+}
+
+function predictionControls(s) {
+  return `<div class="prediction center stack">
+    <h3>Подставь друга</h3>
+    <p>Чьё имя выберут чаще всего?</p>
+    <div id="predict-options" class="line">
+      ${btn('vote','Меня угадают','yellow','',`data-value="${s.me.id}"`)}
+      ${btn('predictFriend','Выберут другого','lilac','arrow')}
+    </div>
+    <div id="predict-friends" class="center stack" hidden>
+      ${namesForVote(s)}
+      ${btn('predictBack','Назад к выбору','link muted')}
+    </div>
+    <span class="muted">Угадаете лидера — получите +1. При ничьей — 0.</span>
+  </div>`
+}
+
 function vote(s) {
   const {me,players,round}=s
   const photo=s.questions[round.q].type==='image'
@@ -60,14 +88,12 @@ function vote(s) {
   let choices=''
   if(s.role!=='player') choices=`<h2>${photo?'Чьё фото?':'Чья история?'}</h2>${s.demo?'<p>В демо игроки голосуют автоматически.</p>':waiting?'<p>Голосуйте на своих телефонах.</p>':''}`
   else {
-    if(me.vote!==undefined) choices=`<div class="voted">${icon('check')} ${me.isAuthor?'Ваш прогноз — '+me.vote:'Ваш выбор — '+name(s,me.vote)}</div>
+    if(me.vote!==undefined) choices=`<div class="voted">${icon('check')} ${me.isAuthor?'Ваш прогноз — '+forecast(s,me.vote,me.id):'Ваш выбор — '+name(s,me.vote)}</div>
       ${me.bet?`<p class="bet-accepted">Ставка «Я тебя знаю!» принята. Осталось ${me.betsLeft} из 3.</p>`:''}`
-    else if(me.isAuthor) choices=`<h3>${photo?'Это ваше фото!':'Это ваша история!'}</h3><p>Как думаете, сколько человек вас узнают?</p>
-      <div class="numbers">${players.map((_,i)=>btn('vote',i,'','',`data-value="${i}"`)).join('')}</div>
-      <span class="muted">Это прогноз без очков. Держите его в секрете.</span>`
+    else if(me.isAuthor) choices=`<span class="pill">${photo?'Это ваше фото!':'Это ваша история!'}</span>${predictionControls(s)}`
     else choices=`<h3>${photo?'Кто прислал фото?':'Кто это написал?'}</h3>
       ${betSwitch(me.betsLeft)}
-      <div class="choices">${players.filter(p=>p.id!==me.id).map(p=>btn('vote',avatar(s,p)+'<span class="name">'+esc(p.name)+'</span>','','',`data-value="${p.id}"`)).join('')}</div>`
+      ${namesForVote(s)}`
   }
   return `<section class="center stack ballot">${choices}
     <div class="counter" role="status">${icon('people')}${waiting?'Голоса':'Все проголосовали'} · ${round.voted} из ${players.length}</div>
@@ -83,6 +109,16 @@ function suspense(s) {
     <span class="thinking" aria-hidden="true"><i></i><i></i><i></i></span>
   </section></div>`
 }
+function predictionResult(s) {
+  const {round:r}=s
+  if(r.prediction===undefined) return ''
+  if(typeof r.prediction==='number') return `<br><span class="muted">Прогноз автора — ${r.prediction}. Угадали — ${r.correct.length}.</span>`
+  const label=s.me?.isAuthor?'Ваш прогноз':'Прогноз автора'
+  const result=r.predictionAwarded?'Точно! +1 очко':r.predictionTie?'Ничья, 0 очков':
+    r.voted===1?'Нет голосов, 0 очков':'Мимо, 0 очков'
+  return `<br><span class="prediction-result">${label} — ${forecast(s,r.prediction,r.authorId)}. <b>${result}</b></span>`
+}
+
 function reveal(s) {
   const {round:r,me}=s
   const p=player(s,r.authorId)
@@ -122,7 +158,7 @@ function reveal(s) {
     ${twist?`<p class="twist">${twist.count} из ${twist.total} выбрали имя «${name(s,twist.playerId)}»</p>`:''}
     <div class="author">${twist?'<span>А это вообще-то…</span>':''}${avatar(s,p)}${esc(p.name)}</div>
     ${result?`<strong>${result}</strong>`:''}
-    <p>${outcomes}${r.prediction!==undefined?`<br><span class="muted">Прогноз автора — ${r.prediction}. Угадали — ${r.correct.length}.</span>`:''}</p>
+    <p>${outcomes}${predictionResult(s)}</p>
     <p class="storycall">${prompt}</p>
     ${r.surprise?`<div class="bonus"><h3>${icon('gift')} ${me?.id===s.turnId?'Ваш бонусный вопрос!':name(s,s.turnId)+', у вас бонусный вопрос!'}</h3>
       ${host(s)?btn('bonus','Открыть вопрос','yellow'): '<p>Ведущий откроет его после рассказа.</p>'}</div>`:''}
