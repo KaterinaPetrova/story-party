@@ -325,22 +325,22 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;width:100%;max-width:740px}
 .choices .btn{padding:10px 15px;min-width:0}
 .bet-switch{display:grid;grid-template-columns:minmax(0,1fr) auto;width:min(100%,390px);border:var(--edge);background:var(--white);border-radius:16px;text-align:left;padding:11px 15px;gap:8px 12px}
-.bet-info{order:-1}
+.bet-control{display:grid;justify-items:center;gap:6px}
 .bet-title{display:block}
 #bet-odds{font:400 14px/1.45 Golos,Arial,sans-serif}
-#bet-count{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;border-top:1px solid #1b213438;padding-top:7px;font-size:14px;line-height:1.3}
-.bet-dots{display:flex;gap:5px;width:47px;justify-content:center}
-.bet-dots i{width:11px;height:11px;border:1.5px solid var(--ink);border-radius:50%;background:var(--sun)}
+.bet-dots{display:flex;gap:5px;justify-content:center}
+.bet-dots i{width:10px;height:10px;border:1.5px solid var(--ink);border-radius:50%;background:var(--sun)}
 .bet-dots .spent{background:transparent;opacity:.38}
-.bet-switch:has(:checked) .bet-dots .left{background:var(--ink)}
+.bet-switch:has(:checked) .bet-dots .left,.bet-accepted .bet-dots .left{background:var(--ink)}
+.bet-empty{gap:7px;font-weight:700}
 .bet-switch input[type=checkbox]{appearance:none;display:flex;align-items:center;width:47px;height:28px;padding:2px;background:#e7e4dc;border:var(--edge);border-radius:30px;cursor:pointer}
 .bet-switch input::before{content:'';border-radius:50%;background:var(--ink);height:20px;width:20px}
 .bet-switch input:checked{background:var(--ink)}
 .bet-switch input:checked::before{background:var(--sun);margin-left:auto}
 .bet-switch:has(:checked),.bet-accepted{background:#ffdf75}
 .bet-switch:has(:checked)+.choices .btn{background:#fff0b7}
-.bet-accepted{font-size:15px;padding:8px 14px;border-radius:12px;font-weight:700}
-@media(max-width:375px){.bet-switch{padding:10px;gap:6px}.bet-title{font-size:16px}#bet-count,#bet-odds{font-size:13px}}
+.bet-accepted{font-size:15px;padding:8px 14px;border-radius:12px;font-weight:700;justify-content:center}
+@media(max-width:375px){.bet-switch{padding:10px;gap:6px}.bet-title{font-size:16px}#bet-odds{font-size:13px}}
 .prediction,#predict-friends{width:100%}
 .prediction{gap:12px}
 .prediction h3{font-size:clamp(22px,2.4vw,32px)}

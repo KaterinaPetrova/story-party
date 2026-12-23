@@ -82,6 +82,17 @@ test('Ошибки и повторная отправка не расходую�
   assert.deepEqual(state(room).players.map(p => p.score), [0, 2, 1, 0, 0]);
 });
 
+function checkDots(html, left) {
+  const dots = html.match(/<span [^>]*class="bet-dots"[^>]*>[\s\S]*?<\/span>/g) ?? [];
+  assert.equal(dots.length, 1);
+  assert.match(dots[0], /role="img"/);
+  assert.ok(dots[0].includes(`aria-label="Доступно ставок — ${left} из 3"`));
+  assert.doesNotMatch(dots[0], /aria-hidden="true"/);
+  assert.equal((dots[0].match(/<i class="left">/g) ?? []).length, left);
+  assert.equal((dots[0].match(/<i class="spent">/g) ?? []).length, 3-left);
+  assert.doesNotMatch(html.replace(/<[^>]+>/g, ''), /Осталось \d из 3|Все 3 ставки использованы|Доступно ставок/);
+}
+
 test('Три ставки на игрока за партию. После исчерпания остаются обычные голоса', () => {
   const game = setup();
   const { host, tokens, ids, cards } = game;
@@ -92,14 +103,13 @@ test('Три ставки на игрока за партию. После исч
     assert.ok(!state(room, tokens[0]).me.bet);
     const vote = { type: 'vote', cardId, choice: ids[i] };
     const before = stage(state(room, tokens[0]));
+    checkDots(before, 4-i);
     if (i <= 3) {
-      assert.ok(before.includes(`Осталось ${4-i} из 3 ставок`));
-      assert.equal((before.match(/<i class="left">/g) || []).length, 4-i);
-      assert.equal((before.match(/<i class="spent">/g) || []).length, i-1);
       act(room, tokens[0], { ...vote, bet: true, choice: ids[4] });
-      assert.ok(stage(state(room, tokens[0])).includes(i===3?'Все 3 ставки использованы':`Осталось ${3-i} из 3 ставок`));
+      const after = stage(state(room, tokens[0]));
+      assert.match(after, /Ставка ×2 принята/);
+      checkDots(after, 3-i);
     } else {
-      assert.match(before, /Все 3 ставки использованы/);
       assert.doesNotMatch(before, /id="bet"/);
       assert.equal(state(room, tokens[0]).me.betsLeft, 0);
       assert.throws(() => act(room, tokens[0], { ...vote, bet: true }), { status: 409 });
@@ -165,14 +175,15 @@ test('На телефоне ставка доступна только угад�
   const cardId = cards[0].id;
   act(room, host, { type: 'pick', cardId });
   const screen = token => stage(state(room, token));
-  for (const token of [null, host, tokens[0]]) assert.doesNotMatch(screen(token), /id="bet"/);
-  assert.match(screen(tokens[1]), /Осталось 3 из 3/);
+  for (const token of [null, host, tokens[0]]) assert.doesNotMatch(screen(token), /id="bet"|bet-dots/);
+  checkDots(screen(tokens[1]), 3);
   assert.match(screen(tokens[1]), /id="bet"[^>]+role="switch"/);
   assert.doesNotMatch(screen(tokens[1]), /id="bet"[^>]+checked/);
   act(room, tokens[1], { type: 'vote', cardId, bet: true, choice: ids[2] });
   act(room, tokens[2], { type: 'vote', cardId, bet: true, choice: ids[0] });
   assert.doesNotMatch(screen(tokens[1]), /id="bet"/);
-  assert.match(screen(tokens[1]), /принята. Осталось 2 из 3/);
+  assert.match(screen(tokens[1]), /Ставка ×2 принята/);
+  checkDots(screen(tokens[1]), 2);
   act(room, host, { type: 'reveal', cardId, force: true });
   const mine = token => screen(token).match(/<tr class="mine">[\s\S]*?<\/tr>/)[0];
   assert.match(mine(tokens[1]), /Миша[\s\S]*Саша[\s\S]*×2[\s\S]*Мимо, −1/);
