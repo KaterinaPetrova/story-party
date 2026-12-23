@@ -246,8 +246,10 @@ function quiz(s) {
 function personalResult(s) {
   if(s.phase!=='reveal' || s.role!=='player' || !s.me) return ''
   const {round:r,me}=s
+  const pickedBy=(r.ballots||[]).filter(b=>b.choice===me.id).map(b=>name(s,b.playerId)).join(', ')
   const banner=(tone,symbol,title,detail,amount='')=>`<div class="my-result ${tone}" role="status">
-    ${icon(symbol)}<div><strong>${title}</strong><p>${detail}</p></div>${amount?`<b>${amount}</b>`:''}</div>`
+    ${icon(symbol)}<div><strong>${title}</strong><p>${detail}</p></div>${amount?`<b>${amount}</b>`:''}
+    ${pickedBy?`<p class="picked-by">Вас выбрали — ${pickedBy}</p>`:''}</div>`
   if(me.isAuthor) {
     const known=typeof r.prediction==='string' && !r.predictionTie && r.voted>1
     const title=known?(r.predictionAwarded?'Прогноз сбылся!':'Прогноз не сбылся'):'Вы автор!'

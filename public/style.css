@@ -666,7 +666,9 @@ dialog:has(.photo-viewer) .round{background:var(--white);color:var(--ink)}
 }
 
 /* The same round results on the host screen, shared screen and phones. */
-.my-result{display:flex;align-items:center;gap:12px;padding:15px 18px;margin-bottom:24px;border:var(--edge);border-radius:18px;box-shadow:0 3px var(--ink);background:#fff0c8}
+.my-result{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:15px 18px;margin-bottom:24px;border:var(--edge);border-radius:18px;box-shadow:0 3px var(--ink);background:#fff0c8}
+.my-result>div{flex:1;min-width:0}
+.my-result .picked-by{flex-basis:100%;margin:0;padding-top:9px;border-top:1px solid #1b21343b;font-weight:700}
 .my-result.hit{background:#96e9c2}
 .my-result.miss{background:#ffb6a8}
 .my-result.author-result{background:#e5d6ff}
