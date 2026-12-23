@@ -167,8 +167,9 @@ test('На телефоне ставка доступна только угад�
   assert.doesNotMatch(screen(tokens[1]), /id="bet"/);
   assert.match(screen(tokens[1]), /принята. Осталось 2 из 3/);
   act(room, host, { type: 'reveal', cardId, force: true });
-  assert.match(screen(tokens[1]), /мимо. −1 очко/);
-  assert.match(screen(tokens[2]), /Ставка сыграла! \+2 очка/);
+  const mine = token => screen(token).match(/<tr class="mine">[\s\S]*?<\/tr>/)[0];
+  assert.match(mine(tokens[1]), /Миша[\s\S]*Саша[\s\S]*×2[\s\S]*Мимо, −1/);
+  assert.match(mine(tokens[2]), /Саша[\s\S]*Аня[\s\S]*×2[\s\S]*Верно, \+2/);
   act(room, host, { type: 'next', cardId });
   act(room, host, { type: 'finish' });
   const results = final(state(room, host));

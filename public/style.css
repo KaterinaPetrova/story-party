@@ -259,8 +259,6 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
 .prediction h3{font-size:clamp(22px,2.4vw,32px)}
 #predict-options{justify-content:center;gap:14px;margin:6px 0}
 #predict-friends .link{min-height:42px}
-.prediction-result{display:inline-block;margin-top:8px}
-.prediction-result b{white-space:nowrap}
 .counter{color:var(--muted);gap:7px;margin:6px 0}
 .author{font:800 clamp(22px,2vw,32px) var(--title)}
 .author,.voted,.stack>*{max-width:100%;overflow-wrap:anywhere}
@@ -576,10 +574,90 @@ dialog:has(.photo-viewer) .round{background:var(--white);color:var(--ink)}
 .photo-viewer{cursor:zoom-out;max-width:100%}
 .photo-viewer img{display:block;object-fit:contain;max-width:min(100%,90vw);max-height:calc(94svh - 94px);margin:auto}
 @media(min-width:920px){
-  .shared .photo-stage{max-width:1260px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:center;gap:0 28px}
+  .shared .photo-stage:not(.reveal-stage){max-width:1260px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:center;gap:0 28px}
   .shared .photo-stage>.spread{grid-column:span 2}
   .shared .photo-stage .story{padding:18px;gap:16px}
   .shared .photo-stage .round-photo img{max-height:60svh}
   .shared .photo-stage .ballot{margin:0;min-width:0}
   .shared .photo-stage .ballot .bonus{width:100%}
+}
+
+/* The same round results on the host screen, shared screen and phones. */
+.vote-notice{font-size:15px}
+.reveal-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:22px}
+.reveal-story{gap:13px;text-align:center}
+.reveal-story .story{width:100%;margin-bottom:5px}
+.reveal-story .storycall{font-size:clamp(18px,1.4vw,22px)}
+.reveal-actions{gap:11px;text-align:center}
+.reveal-actions:empty{display:none}
+.reveal-actions .bonus{width:100%}
+.reveal-actions .link{min-height:36px}
+.vote-table{padding:0;overflow:hidden}
+.vote-table h2{font-size:clamp(20px,1.65vw,27px);padding:19px 4% 14px}
+.vote-table table{border-collapse:collapse;table-layout:fixed;width:100%;line-height:1.26;text-align:left}
+.vote-table th,.vote-table td{padding:10px 6px;vertical-align:middle;overflow-wrap:anywhere}
+.vote-table th:first-child,.vote-table td:first-child{padding-left:4%}
+.vote-table th:last-child,.vote-table td:last-child{padding-right:4%;text-align:right}
+.vote-table thead th{padding-block:7px 10px;color:var(--muted);font-size:.87em}
+.vote-table thead th:first-child{width:34%}
+.vote-table thead th:nth-child(2){width:31%}
+.vote-table thead th:nth-child(3){width:16%}
+.vote-table :is(th,td):nth-child(3):not(:last-child){text-align:center}
+.vote-table tbody tr{border-top:1px solid #e6decb}
+.vote-table tbody tr.mine{background:#fff3c8}
+.result-person{display:flex;align-items:center;gap:9px}
+.result-person .avatar{width:30px;height:30px;font-size:15px}
+.result-person>span:last-child{min-width:0}
+.result-person small{font-weight:400;color:var(--muted)}
+.no-stake{color:#8f8995}
+.stake-badge,.result-mark{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:700;line-height:1.2}
+.stake-badge{border-radius:8px;background:var(--sun);color:var(--ink);font-size:.92em;padding:3px 7px}
+.result-mark{min-width:54px;padding:5px 8px;gap:4px;border-radius:10px}
+.result-mark .icon{width:1em;height:1em;stroke-width:3}
+.result-mark.right{background:#cbf4e3;color:#075e48}
+.result-mark.miss{background:#ffe5dd;color:#9c2a21}
+.result-mark.skipped{color:var(--muted)}
+.vote-table tfoot{background:#f0e9ff;border-top:var(--edge)}
+.prediction-row td,.prediction-row th{padding-block:11px 6px}
+.prediction-row :is(th,td)>small{display:block;color:#554670;font-weight:700;margin-bottom:4px;font-size:.81em}
+.vote-table .prediction-note:last-child{padding:6px 4% 14px;color:#433853;font-size:.9em;text-align:left}
+@media(min-width:920px){
+  .shared .page.reveal-stage{display:block;max-width:1260px}
+  .shared .reveal-layout{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:auto 1fr;gap:22px 2.5%}
+  .shared .vote-table{grid-column:2;grid-row:1/3;font-size:clamp(16px,1.36vw,21px)}
+  .shared .reveal-story{gap:1.55vh}
+  .shared .reveal-stage .story{padding:clamp(15px,3vh,38px) 5%}
+  .shared .reveal-stage .story h2{font-size:clamp(23px,2.4vw,40px)}
+  .shared .reveal-stage .story:has(h2.long) h2{font-size:clamp(21px,1.8vw,30px)}
+  .shared .reveal-stage .story p{font-size:clamp(16px,1.34vw,21px)}
+  .shared .reveal-stage .round-photo img{max-height:34svh}
+  .shared .reveal-stage:has(.bonus) .round-photo img{max-height:26svh}
+  .shared .reveal-actions{grid-column:1}
+  .shared .vote-table:has(tbody tr:nth-child(7)) tbody :is(th,td){padding-block:5px}
+}
+@media(max-width:580px){
+  .reveal-layout{gap:19px}
+  .reveal-story{gap:10px}
+  .reveal-story .author{gap:7px}
+  .reveal-story .author span:not(.avatar){width:auto}
+  .reveal-stage .story{gap:11px;padding:16px}
+  .reveal-stage .round-photo img{max-height:30svh}
+  .reveal-stage .story h2{font-size:20px}
+  .reveal-stage .story p{font-size:15px}
+  .vote-table table{font-size:15px}
+  .vote-table h2{font-size:19px;padding-block:15px 10px}
+  .vote-table thead th{font-size:13px}
+  .vote-table th,.vote-table td{padding-inline:3px}
+  .vote-table thead th:first-child{width:31%}
+  .vote-table thead th:nth-child(2){width:29%}
+  .vote-table thead th:nth-child(3){width:18%}
+  .result-person .avatar{display:none}
+  .result-mark{min-width:43px;padding:4px;gap:2px}
+  .stake-badge{padding:3px 6px}
+}
+@media(max-width:365px){
+  .vote-table table{font-size:14px}
+  .vote-table thead th{font-size:12px}
+  .vote-table thead th:nth-child(2){width:27%}
+  .vote-table thead th:nth-child(3){width:20%}
 }

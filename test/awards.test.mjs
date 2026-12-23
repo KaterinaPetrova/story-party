@@ -192,9 +192,13 @@ test('На фото и текстовой карточке до конца па�
     now += 3000;
     const outcome = stage(state(room, host));
     assert.match(outcome, /Анна/);
-    assert.match(outcome, /Борис, почему/);
-    assert.doesNotMatch(outcome, /Вера|Глеб/);
+    assert.match(outcome, /Слово автору!<\/p>/);
+    assert.doesNotMatch(outcome, /почему друзья|Что было дальше/);
+    for (const voter of ['Вера', 'Глеб']) {
+      const row = outcome.split('</tr>').find(html => html.includes(voter));
+      assert.match(row, /Борис[\s\S]*×2[\s\S]*Мимо, −1/);
+    }
     assert.equal(outcome.includes('/api/photo/'), type === 'image');
-    assert.match(stage(state(room, tokens[2])), /−1 очко/);
+    assert.match(stage(state(room, tokens[2])), /Мимо, −1/);
   }
 });

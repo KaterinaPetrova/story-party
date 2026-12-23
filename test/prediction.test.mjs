@@ -96,7 +96,9 @@ test('При счёте 3–2–1 за автора, Катю и Лёшу выи
     assert.equal(view.round.predictionAwarded, candidate === 0);
     assert.equal(view.round.correct.length, 3);
     assert.equal(view.players[0].score, candidate === 0 ? 1 : 0);
-    assert.match(stage(view), candidate === 0 ? /«Меня угадают». .*Точно! \+1 очко/ : /Мимо, 0 очков/);
+    const forecast = stage(view).split('<tfoot>')[1];
+    assert.match(forecast, candidate === 0 ? /Себя[\s\S]*Верно, \+1/ : /Мимо, 0/);
+    assert.match(forecast, /Игрок 0 \(3 из 6\)/);
     act(room, host, { type: 'next', cardId });
     act(room, host, { type: 'finish' });
     const results = final(state(room, host), false);
@@ -119,8 +121,9 @@ test('На фото и в истории только автор может вы
     assert.match(author(), /Ваш прогноз — Игрок 1/);
     guesses([0, 1, 1, 0, 4]);
     act(room, host, { type: 'reveal', cardId });
-    assert.match(author(), /Ничья, 0 очков/);
-    assert.match(stage(state(room, host)), /Прогноз автора — Игрок 1/);
+    assert.doesNotMatch(author(), /ничья/i);
+    assert.match(author(), /Игрок 0 и Игрок 1 делят первое место — по 2 голоса/);
+    assert.match(stage(state(room, host)), /<tfoot>[\s\S]*Автор[\s\S]*Прогноз[\s\S]*Игрок 1/);
   }
 });
 

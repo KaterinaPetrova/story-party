@@ -1,4 +1,4 @@
-import { icon, esc, btn, avatar, plural, library, sameQuestion, yearQuestion } from './ui.js'
+import { icon, esc, btn, avatar, plural } from './ui.js'
 import { medal } from './medals.js'
 
 const host = s=>s.role==='host'
@@ -77,7 +77,7 @@ function predictionControls(s) {
       ${namesForVote(s)}
       ${btn('predictBack','Назад к выбору','link muted')}
     </div>
-    <span class="muted">Угадаете лидера — получите +1. При ничьей — 0.</span>
+    <span class="muted">Получите +1, если выбранное имя наберёт больше голосов, чем любое другое.</span>
   </div>`
 }
 
@@ -92,6 +92,7 @@ function vote(s) {
       ${me.bet?`<p class="bet-accepted">Ставка «Я тебя знаю!» принята. Осталось ${me.betsLeft} из 3.</p>`:''}`
     else if(me.isAuthor) choices=`<span class="pill">${photo?'Это ваше фото!':'Это ваша история!'}</span>${predictionControls(s)}`
     else choices=`<h3>${photo?'Кто прислал фото?':'Кто это написал?'}</h3>
+      <span class="muted vote-notice">После раскрытия все увидят ваш выбор и ставку.</span>
       ${betSwitch(me.betsLeft)}
       ${namesForVote(s)}`
   }
@@ -109,61 +110,88 @@ function suspense(s) {
     <span class="thinking" aria-hidden="true"><i></i><i></i><i></i></span>
   </section></div>`
 }
-function predictionResult(s) {
-  const {round:r}=s
-  if(r.prediction===undefined) return ''
-  if(typeof r.prediction==='number') return `<br><span class="muted">Прогноз автора — ${r.prediction}. Угадали — ${r.correct.length}.</span>`
-  const label=s.me?.isAuthor?'Ваш прогноз':'Прогноз автора'
-  const result=r.predictionAwarded?'Точно! +1 очко':r.predictionTie?'Ничья, 0 очков':
-    r.voted===1?'Нет голосов, 0 очков':'Мимо, 0 очков'
-  return `<br><span class="prediction-result">${label} — ${forecast(s,r.prediction,r.authorId)}. <b>${result}</b></span>`
+function resultMark(amount,answered) {
+  const ok=amount>0
+  const label=!answered?'Без очков':ok?'Верно':'Мимо'
+  const value=ok?'+'+amount:signedScore(amount)
+  return `<span class="result-mark ${!answered?'skipped':ok?'right':'miss'}" aria-label="${label}, ${value}">
+    ${answered?icon(ok?'check':'close'):''}<b>${value}</b></span>`
 }
 
-function reveal(s) {
+function forecastReason(s) {
+  const r=s.round
+  if(r.prediction===undefined) return 'Автор пропустил прогноз.'
+  if(typeof r.prediction==='number') return `Угадали автора — ${r.correct.length}. За прогноз числом очки не начислялись.`
+  const counts=new Map()
+  let total=0
+  for(const {choice} of r.ballots) {
+    if(!choice) continue
+    total++
+    counts.set(choice,(counts.get(choice)||0)+1)
+  }
+  if(!total) return 'Никто не проголосовал. За прогноз 0 очков.'
+  const max=Math.max(...counts.values())
+  const leaders=s.players.filter(p=>counts.get(p.id)===max).map(p=>p.name)
+  if(leaders.length>1) {
+    const names=leaders.slice(0,-1).join(', ')+' и '+leaders.at(-1)
+    return `${esc(names)} делят первое место — по ${max} ${plural(max,'голосу','голоса','голосов')}. Для +1 нужен один лидер.`
+  }
+  return `Больше всего голосов — ${esc(leaders[0])} (${max} из ${total}).`
+}
+
+function voteTable(s) {
+  const r=s.round
+  if(!r.ballots) return ''
+  const author=player(s,r.authorId)
+  const who=p=>`<span class="result-person">${avatar(s,p)}<span>${esc(p.name)}${p.id===s.me?.id?' <small>(вы)</small>':''}</span></span>`
+  const rows=r.ballots.map(b=>{
+    const voter=player(s,b.playerId)
+    return `<tr${s.me?.id===voter.id?' class="mine"':''}>
+      <th scope="row">${who(voter)}</th>
+      <td>${b.choice?name(s,b.choice):'<span class="muted">Пропуск</span>'}</td>
+      <td>${b.bet?'<span class="stake-badge" title="Я тебя знаю!">×2</span>':'<span class="no-stake">—</span>'}</td>
+      <td>${resultMark(b.points,b.choice!==null)}</td>
+    </tr>`
+  }).join('')
+  const numeric=typeof r.prediction==='number'
+  const target=r.prediction===undefined?'Пропуск':numeric?String(r.prediction):
+    r.prediction===author.id?'Себя':name(s,r.prediction)
+  const decided=r.prediction!==undefined && !numeric && !r.predictionTie && r.voted>1
+  return `<section class="panel vote-table" aria-labelledby="breakdown-title">
+    <h2 id="breakdown-title">Кто за кого</h2>
+    <table aria-labelledby="breakdown-title">
+      <thead><tr><th scope="col">Игрок</th><th scope="col">За кого</th><th scope="col">Ставка</th><th scope="col">Очки</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot>
+        <tr class="prediction-row">
+          <th scope="row"><small>Автор</small>${who(author)}</th>
+          <td colspan="2"><small>Прогноз</small><b>${target}</b></td>
+          <td>${resultMark(r.predictionAwarded?1:0,decided)}</td>
+        </tr>
+        <tr><td class="prediction-note" colspan="4">${forecastReason(s)}</td></tr>
+      </tfoot>
+    </table>
+  </section>`
+}
+
+function reveal(s,story) {
   const {round:r,me}=s
   const p=player(s,r.authorId)
-  const topic=s.questions[r.q]
-  const followup=yearQuestion(topic)?.followup || library.find(item=>sameQuestion(item,topic))?.followup || new Map([
-    ['Советую всем','Как вы это открыли?'],
-    ['Стоп-кадр','Что случилось за минуту до этого?'],
-    ['Маленькая радость','Как это стало вашей привычкой?'],
-    ['До сих пор тепло','А тот человек знает, как много это для вас значило?'],
-    ['Удачная покупка','Что в ней оказалось таким классным?'],
-    ['Хоть кино снимай','В какой момент вы поняли, что всё пошло не по плану?'],
-    ['Тихая победа','Кому первому хотелось об этом рассказать?'],
-    ['Дай почитать','Кому из нас вы бы её подарили?'],
-    ['Звучит как я','Откуда взялась эта фраза?'],
-    ['Поворот сюжета','А с чего всё началось?'],
-    ['На повторе','Куда вас переносит эта песня?'],
-    ['Новая привычка','Что помогло не бросить?']
-  ]).get(s.questions[r.q].title)||'Что было дальше?'
-  const bets=r.bets||[]
-  const list=ids=>ids.map(id=>name(s,id)).join(', ')
-  const ordinary=list(r.correct.filter(id=>!bets.includes(id)))
-  const won=list(bets.filter(id=>r.correct.includes(id)))
-  const lost=list(bets.filter(id=>!r.correct.includes(id)))
-  const outcomes=[
-    !r.correct.length && 'Никто не угадал',
-    ordinary && 'Угадали <b>+1</b> — '+ordinary,
-    won && 'Ставка сыграла <b>+2</b> — '+won,
-    lost && !r.mistake && 'Ставка не сыграла <b>−1</b> — '+lost
-  ].filter(Boolean).join('<br>')
-  let result=''
-  if(me?.isAuthor) result=topic.type==='image'?'Это ваше фото':'Это ваша история'
-  else if(me?.bet) result=r.correct.includes(me.id)?'Ставка сыграла! +2 очка':'В этот раз мимо. −1 очко'
-  else if(me) result=r.correct.includes(me.id)?'Вы угадали! +1 очко':me.vote===undefined?'Вы пропустили голосование':'В этот раз мимо'
   const twist=r.mistake
-  const prompt=twist?`${name(s,twist.playerId)}, почему друзья подумали на вас?`:'Слово автору! '+esc(followup)
-  return `<section class="center stack ballot">
-    ${twist?`<p class="twist">${twist.count} из ${twist.total} выбрали имя «${name(s,twist.playerId)}»</p>`:''}
-    <div class="author">${twist?'<span>А это вообще-то…</span>':''}${avatar(s,p)}${esc(p.name)}</div>
-    ${result?`<strong>${result}</strong>`:''}
-    <p>${outcomes}${predictionResult(s)}</p>
-    <p class="storycall">${prompt}</p>
-    ${r.surprise?`<div class="bonus"><h3>${icon('gift')} ${me?.id===s.turnId?'Ваш бонусный вопрос!':name(s,s.turnId)+', у вас бонусный вопрос!'}</h3>
-      ${host(s)?btn('bonus','Открыть вопрос','yellow'): '<p>Ведущий откроет его после рассказа.</p>'}</div>`:''}
-    ${host(s)?r.surprise?btn('next','Пропустить вопрос','link muted'):nextButton(s):''}
-  </section>`
+  return `<div class="reveal-layout">
+    <section class="reveal-story center stack">
+      ${story}
+      ${twist?`<p class="twist">${twist.count} из ${twist.total} выбрали имя «${name(s,twist.playerId)}»</p>`:''}
+      <div class="author">${twist?'<span>А это вообще-то…</span>':'<span>Автор</span>'}${avatar(s,p)}${esc(p.name)}</div>
+      <p class="storycall">Слово автору!</p>
+    </section>
+    ${voteTable(s)}
+    <div class="reveal-actions center stack">
+      ${r.surprise?`<div class="bonus"><h3>${icon('gift')} ${me?.id===s.turnId?'Ваш бонусный вопрос!':name(s,s.turnId)+', у вас бонусный вопрос!'}</h3>
+        ${host(s)?btn('bonus','Открыть вопрос','yellow'): '<p>Ведущий откроет его после рассказа.</p>'}</div>`:''}
+      ${host(s)?r.surprise?btn('next','Пропустить вопрос','link muted'):nextButton(s):''}
+    </div>
+  </div>`
 }
 const nextButton = s=>btn('next',progress(s)===s.cards.length||s.finish.last?'К итогам':'Вернуться на поле','yellow','arrow')
 function quiz(s) {
@@ -203,9 +231,9 @@ export function stage(s) {
       <span>${icon('zoom')}</span></button>
       <button class="link photo-retry" type="button" data-do="retryPhoto" hidden>Загрузить снимок ещё раз</button>`:
     `<h2 class="${r.answer.length>85?'long':''}">«${esc(r.answer)}»</h2>`
-  return `<div class="page stage${photo?' photo-stage':''}"><div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
-    <div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p>${content}</div>
-    ${s.phase==='vote'?vote(s):reveal(s)}</div>`
+  const story=`<div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p>${content}</div>`
+  return `<div class="page stage${s.phase==='reveal'?' reveal-stage':''}${photo?' photo-stage':''}"><div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
+    ${s.phase==='vote'?story+vote(s):reveal(s,story)}</div>`
 }
 const titles={
   detective:'Шерлок вечера', mystery:'Тёмная лошадка', book:'Открытая книга',

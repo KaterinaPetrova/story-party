@@ -294,6 +294,15 @@ function vote(room, player, action) {
   room.round.votes[player.id] = choice;
 }
 
+// Use the very same calculation for scoring and for the per-player result.
+function ballotResult(round, playerId, authorId) {
+  const choice = round.votes[playerId] ?? null;
+  const bet = choice !== null && Boolean(round.bets?.includes(playerId));
+  const hit = choice === authorId;
+  const points = bet ? (hit ? 2 : -1) : Number(hit);
+  return { playerId, choice, bet, points };
+}
+
 function reveal(room, action) {
   const card = activeCard(room, action.cardId);
   const { votes } = room.round;
@@ -314,12 +323,12 @@ function reveal(room, action) {
       }
       continue;
     }
-    const hit = votes[p.id] === card.authorId;
-    if (room.round.bets?.includes(p.id)) {
+    const ballot = ballotResult(room.round, p.id, card.authorId);
+    if (ballot.bet) {
       p.betsUsed = (p.betsUsed ?? 0) + 1;
-      p.betsWon = (p.betsWon ?? 0) + Number(hit);
-      p.score += hit ? 2 : -1;
-    } else if (hit) p.score++;
+      p.betsWon = (p.betsWon ?? 0) + Number(ballot.points > 0);
+    }
+    p.score += ballot.points;
   }
   room.phase = 'reveal';
 }
@@ -476,8 +485,8 @@ function publicPlayer({ id, name, ready, score, bonusScore = 0, predictionScore 
   return info;
 }
 
-// Always project from an allow-list. The shared screen never receives a ballot,
-// the list of authors, or any of the private answers that have not been opened.
+// Public ballots are limited to the revealed card. Do not expose private
+// answers, the deck's authors or the order in which votes arrived.
 export function state(room, token, joinUrl) {
   const { role, player } = identify(room, token);
   const now = Date.now();
@@ -506,8 +515,10 @@ export function state(room, token, joinUrl) {
     if (phase === 'suspense') round.waitMs = room.round.revealAt - now;
     if (phase === 'reveal' || phase === 'bonus') {
       round.authorId = authorId;
-      round.correct = room.players.filter(p => p.id !== authorId && votes[p.id] === authorId).map(p => p.id);
-      round.bets = room.players.filter(p => room.round.bets?.includes(p.id)).map(p => p.id);
+      round.ballots = room.players.filter(p => p.id !== authorId)
+        .map(p => ballotResult(room.round, p.id, authorId));
+      round.correct = round.ballots.filter(b => b.points > 0).map(b => b.playerId);
+      round.bets = round.ballots.filter(b => b.bet).map(b => b.playerId);
       if (surprise) round.surprise = true;
       if (Object.hasOwn(votes, authorId)) {
         round.prediction = votes[authorId];
