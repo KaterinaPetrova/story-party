@@ -673,7 +673,11 @@ document.addEventListener('click',e=>{
       confirmAction('Все в сборе?',`В игре ${state.players.length} ${plural(state.players.length,'участник','участника','участников')}. После старта отправить новую анкету уже не получится.`,'Начать игру','startYes');break
     case 'startYes':act('start');break
     case 'pick':act('pick',{cardId:id});break
-    case 'vote':act('vote',{cardId,choice:state.me.isAuthor?Number(value):value});break
+    case 'vote': {
+      const bet=!state.me.isAuthor && Boolean($('#bet')?.checked)
+      act('vote',{cardId,choice:state.me.isAuthor?Number(value):value,bet})
+      break
+    }
     case 'reveal':act('reveal',{cardId});break
     case 'force':
       confirmAction('Показать автора сейчас?','Те, кто не успел проголосовать, пропустят эту историю.','Раскрыть','forceYes');break
@@ -686,7 +690,7 @@ document.addEventListener('click',e=>{
     case 'finish':{
       const {extra,topics,attempts}=state.finish
       if(!extra) confirmAction('Подвести итоги?',`У всех поровну попыток угадать автора — по ${attempts[0]}. Неоткрытые истории останутся в секрете.`,'Завершить игру','finishYes')
-      else if(topics) confirmAction('Закончить сейчас?','У игроков пока разное число попыток. В зачёт пойдут все верные ответы.','Завершить игру','finishYes')
+      else if(topics) confirmAction('Закончить сейчас?','У игроков пока разное число попыток. Сохраним текущий счёт с учётом ставок и бонусов.','Завершить игру','finishYes')
       else open('Пора подводить итоги?',`<p>Дадим слово тем, чьи истории звучали реже? Тогда у всех будет поровну попыток угадать автора.</p>
         ${btn('balance','Ещё '+extra+' '+plural(extra,'история','истории','историй')+' и финал','yellow wide','star')}
         ${btn('finishYes','Завершить сейчас','link')}`)

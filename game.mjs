@@ -135,6 +135,7 @@ function requirePhase(room, phase) {
 }
 
 const maxPlayers = 16;
+const betLimit = 3;
 
 function checkAdmission(room) {
   check(room.phase === 'lobby', 'Игра уже началась. Новые участники пока не могут войти.', 409);
@@ -239,17 +240,21 @@ function pick(room, cardId) {
   }
   card.used = true;
   room.phase = 'vote';
-  room.round = { cardId, votes: {} };
+  room.round = { cardId, votes: {}, bets: [] };
   if (room.demo) completeBotVotes(room, card);
 }
 
 function completeBotVotes(room, card) {
+  // Show how a stake works from the very first demo round.
+  const bettor = room.players.find(p => p.id !== card.authorId &&
+    !Object.hasOwn(room.round.votes, p.id) && (p.betsUsed ?? 0) < betLimit);
   for (const bot of room.players) {
     if (Object.hasOwn(room.round.votes, bot.id)) continue;
     const others = room.players.filter(p => p !== bot);
-    room.round.votes[bot.id] = bot.id === card.authorId
+    const choice = bot.id === card.authorId
       ? randomInt(room.players.length)
       : others[randomInt(others.length)].id;
+    vote(room, bot, { cardId: card.id, choice, bet: bot === bettor });
   }
 }
 
@@ -260,14 +265,20 @@ function activeCard(room, cardId) {
 
 function vote(room, player, action) {
   const card = activeCard(room, action.cardId);
-  const { choice } = action;
+  const { choice, bet = false } = action;
   check(!Object.hasOwn(room.round.votes, player.id), 'Ваш голос уже принят.', 409);
+  check(typeof bet === 'boolean', 'Проверьте ставку.');
   if (player.id === card.authorId) {
+    check(!bet, 'На свой прогноз поставить нельзя.');
     check(Number.isInteger(choice) && choice >= 0 && choice < room.players.length,
       'Попробуйте угадать, сколько человек вас узнают.');
   } else {
     check(choice !== player.id && room.players.some(p => p.id === choice),
       'Выберите другого игрока.');
+    if (bet) {
+      check((player.betsUsed ?? 0) < betLimit, 'Все три ставки уже использованы. Выберите имя без ставки.', 409);
+      (room.round.bets ??= []).push(player.id);
+    }
   }
   room.round.votes[player.id] = choice;
 }
@@ -278,7 +289,12 @@ function reveal(room, action) {
   check(action.force === true || Object.keys(votes).length === room.players.length,
     'Не все успели проголосовать.', 409);
   for (const p of room.players) {
-    if (votes[p.id] === card.authorId) p.score++;
+    const hit = votes[p.id] === card.authorId;
+    if (room.round.bets?.includes(p.id)) {
+      p.betsUsed = (p.betsUsed ?? 0) + 1;
+      p.betsWon = (p.betsWon ?? 0) + Number(hit);
+      p.score += hit ? 2 : -1;
+    } else if (hit) p.score++;
   }
   room.phase = 'reveal';
 }
@@ -402,11 +418,23 @@ export function act(room, token, action) {
   }
 }
 
+function publicPlayer({ id, name, ready, score, bonusScore = 0, betsUsed = 0, betsWon = 0 }, phase) {
+  const info = { id, name, ready, score, bonusScore };
+  if (phase !== 'lobby' && phase !== 'vote') {
+    // Each winning bet adds one extra point and each lost bet subtracts one.
+    // Older rooms have no bets, so their original counts still work.
+    const correctGuesses = score - bonusScore - betsWon + (betsUsed - betsWon);
+    Object.assign(info, { correctGuesses, betsUsed, betsWon });
+  }
+  return info;
+}
+
 // Always project from an allow-list. The shared screen never receives a ballot,
 // the list of authors, or any of the private answers that have not been opened.
 export function state(room, token, joinUrl) {
   const { role, player } = identify(room, token);
   const me = player ? { id: player.id } : null;
+  if (me && room.phase !== 'lobby') me.betsLeft = betLimit - (player.betsUsed ?? 0);
   if (player && !player.ready && room.phase === 'lobby' && !hasImages(room)) me.answers = player.answers;
   let round = null;
   if (room.round) {
@@ -418,10 +446,17 @@ export function state(room, token, joinUrl) {
     if (me) {
       me.isAuthor = me.id === authorId;
       if (Object.hasOwn(votes, me.id)) me.vote = votes[me.id];
+      if (room.round.bets?.includes(me.id)) {
+        me.bet = true;
+        // The player sees their remaining allowance immediately. Public
+        // counters and scores change only once, on reveal.
+        if (room.phase === 'vote') me.betsLeft--;
+      }
     }
     if (room.phase === 'reveal' || room.phase === 'bonus') {
       round.authorId = authorId;
       round.correct = room.players.filter(p => votes[p.id] === authorId).map(p => p.id);
+      round.bets = room.players.filter(p => room.round.bets?.includes(p.id)).map(p => p.id);
       if (surprise) round.surprise = true;
       if (Object.hasOwn(votes, authorId)) round.prediction = votes[authorId];
     }
@@ -449,7 +484,7 @@ export function state(room, token, joinUrl) {
     code: room.code, phase: room.phase, questions: room.questions, storiesPerPlayer: room.storiesPerPlayer,
     finish,
     surprises: room.surprises, demo: room.demo, role,
-    players: room.players.map(({ id, name, ready, score, bonusScore = 0 }) => ({ id, name, ready, score, bonusScore })),
+    players: room.players.map(p => publicPlayer(p, room.phase)),
     me, turnId: room.players[room.turn]?.id ?? null,
     cards: room.cards.map(({ id, q, used }) => ({ id, q, used })),
     round, joinUrl,
