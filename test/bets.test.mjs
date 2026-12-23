@@ -91,9 +91,16 @@ test('Три ставки на игрока за партию. После исч
     act(room, host, { type: 'pick', cardId });
     assert.ok(!state(room, tokens[0]).me.bet);
     const vote = { type: 'vote', cardId, choice: ids[i] };
+    const before = stage(state(room, tokens[0]));
     if (i <= 3) {
+      assert.ok(before.includes(`Осталось ${4-i} из 3 ставок`));
+      assert.equal((before.match(/<i class="left">/g) || []).length, 4-i);
+      assert.equal((before.match(/<i class="spent">/g) || []).length, i-1);
       act(room, tokens[0], { ...vote, bet: true, choice: ids[4] });
+      assert.ok(stage(state(room, tokens[0])).includes(i===3?'Все 3 ставки использованы':`Осталось ${3-i} из 3 ставок`));
     } else {
+      assert.match(before, /Все 3 ставки использованы/);
+      assert.doesNotMatch(before, /id="bet"/);
       assert.equal(state(room, tokens[0]).me.betsLeft, 0);
       assert.throws(() => act(room, tokens[0], { ...vote, bet: true }), { status: 409 });
       assert.equal(state(room).round.voted, 0);

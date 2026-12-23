@@ -44,15 +44,19 @@ export function board(s) {
   ${host(s)&&progress(s)?`<div class="line">${btn('finish','Подвести итоги','link','trophy')}${!extra?'<span class="muted">У всех поровну попыток угадать автора</span>':''}</div>`:''}
   </div>${scores(s)}</div></div>`
 }
+const betCount=left=>left?`Осталось ${left} из 3 ставок`:'Все 3 ставки использованы'
 function betSwitch(left) {
   if(left===undefined) return ''
-  if(!left) return '<span class="muted">Все 3 ставки использованы. За верный ответ +1.</span>'
+  if(!left) return `<span class="muted">${betCount(left)}. За верный ответ +1.</span>`
   return `<label class="line bet-switch">
     <input id="bet" type="checkbox" role="switch" aria-label="Я тебя знаю!" aria-describedby="bet-count bet-odds">
     <span class="bet-info">
-      <span class="bet-title">Я тебя знаю! <small id="bet-count">Осталось ${left} из 3</small></span>
+      <span class="bet-title">Я тебя знаю! ×2</span>
       <span id="bet-odds">Угадаете <b>+2</b> · Ошибётесь <b>−1</b></span>
     </span>
+    <small id="bet-count">${betCount(left)}
+      <span class="bet-dots" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<=left?'left':'spent'}"></i>`).join('')}</span>
+    </small>
   </label>`
 }
 
@@ -89,7 +93,7 @@ function vote(s) {
   if(s.role!=='player') choices=`<h2>${photo?'Чьё фото?':'Чья история?'}</h2>${s.demo?'<p>В демо игроки голосуют автоматически.</p>':waiting?'<p>Голосуйте на своих телефонах.</p>':''}`
   else {
     if(me.vote!==undefined) choices=`<div class="voted">${icon('check')} ${me.isAuthor?'Ваш прогноз — '+forecast(s,me.vote,me.id):'Ваш выбор — '+name(s,me.vote)}</div>
-      ${me.bet?`<p class="bet-accepted">Ставка «Я тебя знаю!» принята. Осталось ${me.betsLeft} из 3.</p>`:''}`
+      ${me.bet?`<p class="bet-accepted">Ставка «Я тебя знаю!» принята. ${betCount(me.betsLeft)}.</p>`:''}`
     else if(me.isAuthor) choices=`<span class="pill">${photo?'Это ваше фото!':'Это ваша история!'}</span>${predictionControls(s)}`
     else choices=`<h3>${photo?'Кто прислал фото?':'Кто это написал?'}</h3>
       <span class="muted vote-notice">После раскрытия все увидят ваш выбор и ставку.</span>
