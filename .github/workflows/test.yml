@@ -25,13 +25,23 @@ jobs:
           docker run --detach --name game --read-only --cap-drop ALL \
             -e PUBLIC_URL=https://game.example.org \
             -p 127.0.0.1:3210:3210 -v stories:/data story-party:test
-          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3210/ -o /tmp/home
+          # Docker can reset the connection while Node is starting.
+          wait_for_game() {
+            curl --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 \
+              -fsS http://127.0.0.1:3210/ -o /tmp/home
+          }
+          wait_for_game
           grep -q 'Вот ты кто!' /tmp/home
           for file in app.js preparation.js friends.svg preview.png; do
             curl -fsS "http://127.0.0.1:3210/$file" | cmp - "public/$file"
           done
-          curl -fsS -H 'Content-Type: application/json' -d '{"questions":[{"title":"Test","prompt":"Test?"}]}' \
-            http://127.0.0.1:3210/api/create | grep -q '"code"'
+          code=$(curl -fsS -H 'Content-Type: application/json' \
+            -d '{"questions":[{"title":"Test","prompt":"Test?"}]}' \
+            http://127.0.0.1:3210/api/create | jq -er .code)
+          docker restart game
+          wait_for_game
+          curl -fsS -H 'Content-Type: application/json' -d "{\"code\":\"$code\"}" \
+            http://127.0.0.1:3210/api/form | jq -e '.questions[0].prompt == "Test?"'
       - name: Show startup logs if needed
         if: failure()
         run: docker logs game || true
