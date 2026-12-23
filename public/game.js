@@ -1,4 +1,4 @@
-import { icon, esc, btn, avatar, plural, library } from './ui.js'
+import { icon, esc, btn, avatar, plural, library, sameQuestion, yearQuestion } from './ui.js'
 
 const host = s=>s.role==='host'
 const player = (s,id)=>s.players.find(p=>p.id===id)
@@ -59,7 +59,7 @@ function reveal(s) {
   const {round:r,me}=s
   const p=player(s,r.authorId)
   const topic=s.questions[r.q]
-  const followup=library.find(item=>item.title===topic.title && item.prompt===topic.prompt)?.followup || new Map([
+  const followup=yearQuestion(topic)?.followup || library.find(item=>sameQuestion(item,topic))?.followup || new Map([
     ['Советую всем','Как вы это открыли?'],
     ['Стоп-кадр','Что случилось за минуту до этого?'],
     ['Маленькая радость','Как это стало вашей привычкой?'],
@@ -81,7 +81,7 @@ function reveal(s) {
     <div class="author">${avatar(s,p)}${esc(p.name)}</div>
     ${result?`<strong>${result}</strong>`:''}
     <p>${correct?'Угадали и получили +1 — '+correct:'Никто не угадал'}${r.prediction!==undefined?`<br><span class="muted">Прогноз автора — ${r.prediction}. Угадали — ${r.correct.length}.</span>`:''}</p>
-    <p class="storycall">Слово автору! ${followup}</p>
+    <p class="storycall">Слово автору! ${esc(followup)}</p>
     ${r.surprise?`<div class="bonus"><h3>${icon('gift')} ${me?.id===s.turnId?'Ваш бонусный вопрос!':name(s,s.turnId)+', у вас бонусный вопрос!'}</h3>
       ${host(s)?btn('bonus','Открыть вопрос','yellow'): '<p>Ведущий откроет его после рассказа.</p>'}</div>`:''}
     ${host(s)?r.surprise?btn('next','Пропустить вопрос','link muted'):nextButton(s):''}

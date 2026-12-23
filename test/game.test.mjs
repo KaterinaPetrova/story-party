@@ -393,6 +393,27 @@ test('На выбор есть 30 вопросов и 6 стартовых. Де
   assert.throws(() => createRoom('ABCDE', { questions:library.slice(0, 11) }), {status:400});
 });
 
+test('Итоги года. Десять вопросов с отдельными подсказками и пустыми полями ответа', async () => {
+  const { questions: initial, library, yearQuestions, yearQuestion } = await import('../public/ui.js');
+  const { questionnaire, preview, questionHelp } = await import('../public/preparation.js');
+  assert.equal(yearQuestions.length, 10);
+  assert.equal(new Set([...initial, ...library, ...yearQuestions].map(q => q.title)).size, 46);
+  const { room } = createRoom('ABCDE', { questions: yearQuestions });
+  const form = state(restoreRoom(JSON.parse(JSON.stringify(room))));
+  const html = questionnaire(form);
+  assert.equal(form.storiesPerPlayer, 10);
+  assert.equal(html.match(/<textarea [^>]+><\/textarea>/g).length, 10);
+  assert.equal(html.match(/<summary>Подсказка и пример<\/summary>/g).length, 10);
+  for (const q of form.questions) {
+    const topic = yearQuestion(q);
+    assert.ok(topic.hint && topic.example && topic.example.length <= 160 && topic.followup);
+    assert.ok(html.includes(topic.example) && preview(form).includes(topic.hint));
+    assert.ok(!html.includes(topic.followup));
+    assert.equal(questionHelp({...q, prompt:'Другой вопрос?'}), '');
+  }
+  assert.equal(questionHelp(initial[0]), '');
+});
+
 test('Старая комната до старта. Ключ ведущей остаётся прежним, анкеты игроков сохранены', () => {
   const { room } = createRoom('ABCDE', settings);
   const oldHost = joinRoom(room, { name: 'Катя' });

@@ -1,4 +1,4 @@
-import { avatar, btn, esc, icon, nameField, plural, submit } from './ui.js'
+import { avatar, btn, esc, icon, nameField, plural, submit, yearQuestion } from './ui.js'
 import { qr } from './qr.js'
 
 function questionCount(n) {
@@ -29,9 +29,16 @@ export function invite(s) {
       <p class="muted">${restricted?'Ссылка работает в вашей сети Wi-Fi, пока запущен сервер на компьютере.':'Отправьте ссылку друзьям заранее. В день игры они откроют её снова.'}</p>`:''}`
 }
 
+export function questionHelp(q,collapsible=false) {
+  const topic=yearQuestion(q)
+  if(!topic) return ''
+  const text=`<div class="question-tip"><p>${esc(topic.hint)}</p><p class="sample-line">${esc(topic.example)}</p></div>`
+  return collapsible?`<details class="question-help"><summary>Подсказка и пример</summary>${text}</details>`:text
+}
+
 export function preview(s) {
   return `<ol class="instructions">${s.questions.map(q=>
-    `<li><strong>${esc(q.title)}</strong>${esc(q.prompt)}</li>`).join('')}</ol>
+    `<li><strong>${esc(q.title)}</strong>${esc(q.prompt)}${questionHelp(q,true)}</li>`).join('')}</ol>
     <p class="muted">Вопросы выбраны при создании комнаты. Для другого набора создайте новую игру.</p>
     ${btn('close','Закрыть','yellow')}`
 }
@@ -79,11 +86,12 @@ export function questionnaire(s,draft) {
       ${s.me?'':nameField}
       <p class="muted">Имя увидят участники игры. В самих историях не подписывайтесь.</p>
       <div id="name-error" role="alert"></div>
-      ${s.questions.map((q,i)=>`<label class="answer">
-        <span class="labeltext"><span class="index tone${i%6}">${i+1}</span><span>${esc(q.prompt)}</span></span>
-        <textarea required name="answer" maxlength="160" placeholder="Пара слов или предложение" rows="2">${esc(draft?.answers?.[i])}</textarea>
+      ${s.questions.map((q,i)=>`<div class="answer stack">
+        <label for="answer-${i}" class="labeltext"><span class="index tone${i%6}">${i+1}</span><span>${esc(q.prompt)}</span></label>
+        ${questionHelp(q,true)}
+        <textarea id="answer-${i}" required name="answer" maxlength="160" placeholder="Пара слов или предложение" rows="2">${esc(draft?.answers?.[i])}</textarea>
         <span aria-hidden="true" class="remaining"></span>
-      </label>`).join('')}
+      </div>`).join('')}
       ${s.storiesPerPlayer===n?'':`<p class="muted">Игра случайно выберет ${s.storiesPerPlayer} из ${n} ваших историй.</p>`}
       <p class="hint">Проверьте имя и истории. После отправки изменить их не получится.</p>
       <div id="answer-error" role="alert"></div>

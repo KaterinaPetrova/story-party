@@ -1,6 +1,6 @@
-import { icon, esc, btn, submit, questions, library, groups, rules, plural } from './ui.js'
+import { icon, esc, btn, submit, questions, yearQuestions, sameQuestion, library, groups, rules, plural } from './ui.js'
 import { board, stage, final } from './game.js'
-import { lobby, roster, invite, preview, questionnaire, waiting, ticketView } from './preparation.js'
+import { lobby, roster, invite, preview, questionHelp, questionnaire, waiting, ticketView } from './preparation.js'
 
 const $ = selector => document.querySelector(selector)
 const main = $('#main')
@@ -81,15 +81,19 @@ function showHome() {
     $('#again').insertAdjacentHTML('beforeend',`<a class="link" href="/room/${recent}">${icon('enter')}Вернуться в игру ${recent}</a>`)
   }
 }
-function setup() {
+function setup(initial='friends') {
   open('Создать игру',`
     <form id="create" class="stack">
-      <p class="hint">Выберите вопросы для анкеты. Ссылку можно отправить друзьям заранее, а игру запустить в день встречи.</p>
+      <p class="hint">Отправьте анкету друзьям заранее. Запустить игру можно в день встречи.</p>
       <section>
+        <div class="presets" role="group" aria-label="Набор вопросов">
+          <button type="button" data-preset="friends">Для друзей · 6</button>
+          <button type="button" data-preset="year">Итоги года · 10</button>
+        </div>
         <div class="spread"><strong>Вопросы для всех</strong><span id="amount" class="muted"></span></div>
-        <p class="muted">Нажмите на тему, чтобы изменить вопрос.</p>
+        <p class="muted">Нажмите на тему, чтобы посмотреть или изменить вопрос.</p>
         <div id="topics"></div>
-        <div class="spread" id="add-topic">${btn('catalog','Выбрать из 30','link','plus')}${btn('add','Свой вопрос','link','edit')}</div>
+        <div class="spread" id="add-topic">${btn('catalog','Все темы','link','plus')}${btn('add','Свой вопрос','link','edit')}</div>
       </section>
       <label>Сколько историй взять у каждого?
         <select id="limit" name="limit"></select>
@@ -99,17 +103,39 @@ function setup() {
       <p class="muted joinhint">В подборке необычные новости 2026 года. Отвечает только тот, чей ход. За верный ответ игрок получает ещё одно очко.</p>
       ${submit('Создать анкету для игры')}
     </form>`)
-  questions.forEach(q => addTopic(q))
+  const drafts = { friends:{topics:questions}, year:{topics:yearQuestions} }
+  const buttons = [...$('#create').querySelectorAll('[data-preset]')]
+  let active
+  function choose(name) {
+    if (name===active) return
+    // Keep edits and card limits independent when comparing the two sets.
+    const limit=$('#limit')
+    if (active) drafts[active]={topics:currentTopics(),limit:limit.value}
+    active=name
+    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===active)))
+    $('#topics').replaceChildren()
+    const draft=drafts[active]
+    draft.topics.forEach(q=>addTopic(q))
+    limit.value=draft.limit || draft.topics.length
+    hint()
+  }
+  buttons.forEach(b=>b.onclick=()=>choose(b.dataset.preset))
+  choose(initial)
 }
 const topicLimit = 10
-function selectTopics() {
+function currentTopics() {
   const data = new FormData($('#create'))
-  const current = data.getAll('title').map((title,i)=>({title, prompt:data.getAll('prompt')[i]}))
-  const same = (a,b)=>a.title===b.title && a.prompt===b.prompt
-  const custom = current.filter(q=>![...questions,...library].some(item=>same(q,item)))
-  const pool = [...custom,...questions,...library]
-  const first = custom.length + questions.length
-  const selected = new Set(current.map(q=>pool.findIndex(item=>same(q,item))))
+  const prompts=data.getAll('prompt')
+  return data.getAll('title').map((title,i)=>({title,prompt:prompts[i]}))
+}
+function selectTopics() {
+  const current = currentTopics()
+  const builtins = [...questions,...yearQuestions,...library]
+  const custom = current.filter(q=>!builtins.some(item=>sameQuestion(q,item)))
+  const pool = [...custom,...builtins]
+  const yearStart = custom.length + questions.length
+  const first = yearStart + yearQuestions.length
+  const selected = new Set(current.map(q=>pool.findIndex(item=>sameQuestion(q,item))))
   const picker = document.createElement('dialog')
   picker.id='picker'
   picker.setAttribute('aria-labelledby','picker-title')
@@ -124,7 +150,8 @@ function selectTopics() {
       <button type="button" class="smallbtn round" aria-label="Закрыть без изменений">${icon('close')}</button></div>
     <div class="spread picker-status"><b aria-live="polite"></b><button type="button" class="clear-all link muted">Снять все</button></div>
     <div class="catalog">${custom.length?section('Свои вопросы',0,custom.length):''}
-      ${section('Стартовые темы',custom.length,first)}
+      ${section('Для друзей',custom.length,yearStart)}
+      ${section('Итоги года',yearStart,first)}
       ${groups.map((heading,i)=>section(heading,first+6*i,first+6*i+6)).join('')}
     </div>
     <button class="btn yellow wide" type="button">Применить</button>`
@@ -171,9 +198,14 @@ function addTopic(q, edit=false) {
     <div class="stack">
       <label>Тема<input required maxlength="30" name="title" value="${esc(q.title)}" placeholder="Например, Моя песня"></label>
       <label>Вопрос<textarea name="prompt" required maxlength="180" rows="3" placeholder="О чём хочется спросить друзей?">${esc(q.prompt)}</textarea></label>
+      <div class="author-help">${questionHelp(q)}</div>
     </div></details>${btn('removeTopic','','link','close','aria-label="Убрать вопрос"')}`
   $('#topics').append(group)
-  group.querySelector('input').oninput=e=>group.querySelector('summary span').textContent=e.target.value || 'Свой вопрос'
+  group.oninput=()=>{
+    const title=group.querySelector('input').value
+    group.querySelector('summary span').textContent=title || 'Свой вопрос'
+    group.querySelector('.author-help').innerHTML=questionHelp({title,prompt:group.querySelector('textarea').value})
+  }
   group.addEventListener('invalid',()=>group.querySelector('details').open=true,true)
   updateTopics()
   if (edit) group.querySelector('input').focus()
@@ -475,7 +507,7 @@ document.addEventListener('submit',e=>{
     location.assign('/room/'+c)
   })
   if(form.id==='create') guard(async()=>{
-    const qs=d.getAll('title').map((title,i)=>({title,prompt:d.getAll('prompt')[i]}))
+    const qs=currentTopics()
     remember(await request('create',{questions:qs,storiesPerPlayer:Number(d.get('limit')),surprises:d.has('surprises')}),'host')
   })
 })
@@ -581,7 +613,10 @@ modal.addEventListener('close',()=>modal.replaceChildren())
 window.addEventListener('hashchange',()=>{
   if(mode==='room' && location.hash.startsWith('#join=')) location.reload()
 })
-if(!code || !['screen','room','host'].includes(mode)) showHome()
+if(!code || !['screen','room','host'].includes(mode)) {
+  showHome()
+  if(location.pathname==='/' && location.hash==='#year' && $('[data-do=create]')) setup('year')
+}
 else if(!isCode(code)) pageNotice('Проверьте ссылку','Код игры состоит из пяти латинских букв.')
 else if(mode==='room' && location.hash.startsWith('#join=')) redeem(location.hash.slice(6))
 else if(admin && !token) main.innerHTML='<section class="solo panel stack"><h2>Экран ведущего</h2><p>Откройте эту страницу в браузере, где создали игру. Для участия с телефона зайдите по коду комнаты.</p><a class="btn" href="/">На главную</a></section>'
