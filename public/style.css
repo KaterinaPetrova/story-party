@@ -493,3 +493,31 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
   .prep-note{font-size:15px;margin-bottom:20px}
 }
 
+
+/* Photo prompts and the shared photo card. */
+.picture-tag:not([hidden]){display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:8px;font-size:12px;line-height:1.2;background:#e8dcff}
+.topic .picture-tag svg{color:inherit;width:15px;height:15px}
+.topic details{min-width:0}
+.topic .picture-description{margin-top:-7px}
+.row h3 .icon{width:1.1em;height:1.1em}
+.photo-stage .story{padding:16px;gap:12px}
+.photo-stage .story p{font-size:clamp(16px,1.3vw,20px)}
+.round-photo{position:relative;max-width:100%;border-radius:14px;cursor:zoom-in}
+.round-photo img{display:block;max-width:100%;max-height:42svh;width:auto;height:auto;object-fit:contain;border-radius:14px}
+.round-photo span{position:absolute;bottom:10px;right:10px;background:var(--white);border-radius:50%;border:var(--edge);display:grid;place-items:center;width:36px;height:36px}
+.photo-retry[hidden]{display:none}
+.photo-stage .ballot{margin-top:22px;gap:12px}
+dialog:has(.photo-viewer){width:fit-content;max-width:96vw;max-height:96svh;background:var(--ink);color:white;gap:10px;padding:14px 18px 18px}
+dialog:has(.photo-viewer)::backdrop{background:#10131dec}
+dialog:has(.photo-viewer) h2{font:700 17px Golos}
+dialog:has(.photo-viewer) .round{background:var(--white);color:var(--ink)}
+.photo-viewer{cursor:zoom-out;max-width:100%}
+.photo-viewer img{display:block;object-fit:contain;max-width:min(100%,90vw);max-height:calc(94svh - 94px);margin:auto}
+@media(min-width:920px){
+  .shared .photo-stage{max-width:1260px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:center;gap:0 28px}
+  .shared .photo-stage>.spread{grid-column:span 2}
+  .shared .photo-stage .story{padding:18px;gap:16px}
+  .shared .photo-stage .round-photo img{max-height:60svh}
+  .shared .photo-stage .ballot{margin:0;min-width:0}
+  .shared .photo-stage .ballot .bonus{width:100%}
+}

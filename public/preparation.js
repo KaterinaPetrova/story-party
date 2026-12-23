@@ -1,5 +1,6 @@
 import { avatar, btn, esc, icon, nameField, plural, submit, yearQuestion } from './ui.js'
 import { qr } from './qr.js'
+import { photoField } from './photos.js'
 
 function questionCount(n) {
   return n+' '+plural(n,'вопрос','вопроса','вопросов')
@@ -33,12 +34,13 @@ export function questionHelp(q,collapsible=false) {
   const topic=yearQuestion(q)
   if(!topic) return ''
   const text=`<div class="question-tip"><p>${esc(topic.hint)}</p><p class="sample-line">${esc(topic.example)}</p></div>`
-  return collapsible?`<details class="question-help"><summary>Подсказка и пример</summary>${text}</details>`:text
+  const label=q.type==='image'?'Как выбрать снимок':'Подсказка и пример'
+  return collapsible?`<details class="question-help"><summary>${label}</summary>${text}</details>`:text
 }
 
 export function preview(s) {
   return `<ol class="instructions">${s.questions.map(q=>
-    `<li><strong>${esc(q.title)}</strong>${esc(q.prompt)}${questionHelp(q,true)}</li>`).join('')}</ol>
+    `<li><strong>${esc(q.title)}${q.type==='image'?' · Ответ фотографией':''}</strong>${esc(q.prompt)}${questionHelp(q,true)}</li>`).join('')}</ol>
     <p class="muted">Вопросы выбраны при создании комнаты. Для другого набора создайте новую игру.</p>
     ${btn('close','Закрыть','yellow')}`
 }
@@ -71,11 +73,15 @@ export function lobby(s) {
 
 export function questionnaire(s,draft) {
   const n=s.questions.length
+  const photos=s.questions.filter(q=>q.type==='image').length
+  const intro=photos===n?'Выберите по одному снимку на каждый вопрос.':
+    photos?'Отвечайте короткой фразой. В вопросах со значком фото загрузите по одному снимку.':
+    'Напишите по одной короткой фразе. Оставьте друзьям зацепку, а подробности расскажете за игрой.'
   return `<div class="page questionnaire">
     <div class="survey-intro stack">
       <div class="tagline">${icon('chat')} Анкета для игры «Вот ты кто!»</div>
       <h1>Ваши истории</h1>
-      <p>Напишите по одной короткой фразе. Оставьте друзьям зацепку, а подробности расскажете за игрой.</p>
+      <p>${intro} ${photos?'Подробности расскажете за игрой.':''}</p>
       <div class="form-meter">
         <div class="spread"><strong id="filled" aria-live="polite"></strong><span>${questionCount(n)}</span></div>
         <div class="meter" aria-hidden="true">${s.questions.map((_,i)=>`<i class="tone${i%6}"></i>`).join('')}</div>
@@ -84,19 +90,19 @@ export function questionnaire(s,draft) {
     </div>
     <form class="panel stack answer-form" id="answers">
       ${s.me?'':nameField}
-      <p class="muted">Имя увидят участники игры. В самих историях не подписывайтесь.</p>
+      <p class="muted">Имя увидят участники игры. ${photos?'Выбирайте фото, которые готовы показать всей компании. Они сохранятся на сервере после отправки анкеты.':'В самих историях не подписывайтесь.'}</p>
       <div id="name-error" role="alert"></div>
       ${s.questions.map((q,i)=>`<div class="answer stack">
-        <label for="answer-${i}" class="labeltext"><span class="index tone${i%6}">${i+1}</span><span>${esc(q.prompt)}</span></label>
+        <label for="answer-${i}" class="labeltext"><span class="index tone${i%6}">${i+1}</span><span>${q.type==='image'?icon('image')+' ':''}${esc(q.prompt)}</span></label>
         ${questionHelp(q,true)}
-        <textarea id="answer-${i}" required name="answer" maxlength="160" placeholder="Пара слов или предложение" rows="2">${esc(draft?.answers?.[i])}</textarea>
-        <span aria-hidden="true" class="remaining"></span>
+        ${q.type==='image'?photoField(i,draft?.answers?.[i]):`<textarea id="answer-${i}" required name="answer" maxlength="160" placeholder="Пара слов или предложение" rows="2">${esc(draft?.answers?.[i])}</textarea>
+        <span aria-hidden="true" class="remaining"></span>`}
       </div>`).join('')}
       ${s.storiesPerPlayer===n?'':`<p class="muted">Игра случайно выберет ${s.storiesPerPlayer} из ${n} ваших историй.</p>`}
       <p class="hint">Проверьте имя и истории. После отправки изменить их не получится.</p>
       <div id="answer-error" role="alert"></div>
       ${submit('Отправить ответы')}
-      <p class="muted draft-note">Черновик сохраняется в этом браузере.</p>
+      <p class="muted draft-note" role="status">Черновик сохраняется в этом браузере.</p>
     </form>
   </div>`
 }

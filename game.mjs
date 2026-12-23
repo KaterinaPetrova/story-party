@@ -31,6 +31,7 @@ function shuffle(items) {
 
 function field(value, max, label, optional = false) {
   check(typeof value === 'string', `Заполните поле «${label}».`);
+  check(value.length <= 2048, `В поле «${label}» можно ввести до ${max} символов.`);
   const result = value.trim().normalize('NFC');
   // Keep multi-line stories and emoji, but require some visible text.
   check((optional && !result) || /[^\s\p{Default_Ignorable_Code_Point}\p{M}]/u.test(result),
@@ -50,11 +51,21 @@ function cleanName(value) {
   return field(value, 20, 'Имя').replace(/\s+/gu, ' ');
 }
 
-function cleanAnswers(room, answers, ready) {
+const hasImages = room => room.questions.some(q => q.type === 'image');
+
+function cleanAnswers(room, answers, ready, collectPhoto) {
   check(typeof ready === 'boolean' && Array.isArray(answers) &&
-    answers.length <= room.questions.length, 'Проверьте ответы.');
-  return room.questions.map((_, q) =>
-    field(q < answers.length ? answers[q] : '', 160, 'Ответ', !ready));
+    answers.length <= room.questions.length && (!ready || answers.length === room.questions.length), 'Проверьте ответы.');
+  return room.questions.map((question, q) => {
+    if (question.type === 'image') {
+      check(ready && collectPhoto, 'Загрузите фото в анкете по ссылке на игру.', 409);
+      // Only a private fingerprint for retries belongs in the JSON snapshot.
+      return digest(collectPhoto(q, answers[q]));
+    }
+    const text = field(q < answers.length ? answers[q] : '', 160, 'Ответ', !ready);
+    check(!/^data:image\//i.test(text), 'На этот вопрос нужен текстовый ответ.');
+    return text;
+  });
 }
 
 function addPlayer(room, value, answers, token = null) {
@@ -73,6 +84,9 @@ export function createRoom(code, { questions, surprises = true, demo = false, st
   check(Array.isArray(questions) && questions.length >= 1 && questions.length <= 10,
     'Выберите от одной до десяти тем.');
   check(!demo || [3, 6].includes(questions.length), 'В пробной игре три или шесть тем.');
+  check(questions.every(q => q?.type === undefined || q.type === 'text' || q.type === 'image'),
+    'Неизвестный тип вопроса.');
+  check(!demo || !questions.some(q => q?.type === 'image'), 'Фото доступны только в обычной игре.');
   if (storiesPerPlayer === undefined || demo) storiesPerPlayer = questions.length;
   check(Number.isInteger(storiesPerPlayer) && storiesPerPlayer > 0 && storiesPerPlayer <= questions.length,
     'Для каждого игрока выберите от одной истории до числа тем.');
@@ -84,6 +98,7 @@ export function createRoom(code, { questions, surprises = true, demo = false, st
     questions: questions.map(q => ({
       title: field(q?.title, 30, 'Тема'),
       prompt: field(q?.prompt, 180, 'Вопрос'),
+      ...(q.type === undefined ? {} : { type: q.type }),
     })),
     surprises: demo || surprises, demo, storiesPerPlayer, players: [], cards: [], turn: 0, round: null,
   };
@@ -128,6 +143,7 @@ function checkAdmission(room) {
 
 export function joinRoom(room, { name }) {
   checkAdmission(room);
+  check(!hasImages(room), 'Обновите страницу и заполните анкету с фотографиями.', 409);
   return addPlayer(room, name, null, randomBytes(24).toString('base64url'));
 }
 
@@ -136,7 +152,7 @@ export function form(room) {
   return { code, questions, storiesPerPlayer, phase, full: room.players.length >= maxPlayers };
 }
 
-export function submitForm(room, { name, answers, submissionId }) {
+export function submitForm(room, { name, answers, submissionId }, collectPhoto) {
   check(typeof submissionId === 'string' && /^[a-f\d]{64}$/i.test(submissionId),
     'Не удалось определить анкету. Обновите страницу.');
   // The client generates a fresh 256-bit secret per submission. Recover the
@@ -145,14 +161,14 @@ export function submitForm(room, { name, answers, submissionId }) {
   const secret = digest(token);
   const previous = room.players.find(p => p.secret === secret);
   if (previous) {
-    const submitted = cleanAnswers(room, answers, true);
+    const submitted = cleanAnswers(room, answers, true, collectPhoto);
     check(previous.name === cleanName(name) && submitted.every((v, i) => previous.answers[i] === v),
       'Анкета уже отправлена. Изменить ответы нельзя.', 409);
     return token;
   }
   check(!room.removed?.includes(secret), 'Ведущий удалил эту анкету.', 409);
   checkAdmission(room);
-  return addPlayer(room, name, cleanAnswers(room, answers, true), token);
+  return addPlayer(room, name, cleanAnswers(room, answers, true, collectPhoto), token);
 }
 
 function identify(room, token) {
@@ -291,6 +307,7 @@ export function act(room, token, action) {
     case 'answers': {
       requirePlayer();
       requirePhase(room, 'lobby');
+      check(!hasImages(room), 'Отправьте фотографии через анкету.', 409);
       check(!player.ready, 'Анкета уже отправлена. Изменить ответы нельзя.', 409);
       const { answers, ready } = action;
       player.answers = cleanAnswers(room, answers, ready);
@@ -390,13 +407,14 @@ export function act(room, token, action) {
 export function state(room, token, joinUrl) {
   const { role, player } = identify(room, token);
   const me = player ? { id: player.id } : null;
-  if (player && !player.ready && room.phase === 'lobby') me.answers = player.answers;
+  if (player && !player.ready && room.phase === 'lobby' && !hasImages(room)) me.answers = player.answers;
   let round = null;
   if (room.round) {
     const { cardId, votes } = room.round;
     const { q, authorId, surprise } = activeCard(room, cardId);
     const author = room.players.find(p => p.id === authorId);
-    round = { cardId, q, answer: author.answers[q], voted: Object.keys(votes).length };
+    const answer = room.questions[q].type === 'image' ? '' : author.answers[q];
+    round = { cardId, q, answer, voted: Object.keys(votes).length };
     if (me) {
       me.isAuthor = me.id === authorId;
       if (Object.hasOwn(votes, me.id)) me.vote = votes[me.id];

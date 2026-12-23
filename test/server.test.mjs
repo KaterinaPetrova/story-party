@@ -39,8 +39,8 @@ test('Ограничения по адресам не прерывают игр�
   assert.deepEqual(limit('proxy', '/api/create', '', create), create());
 });
 
-async function start(t, publicUrl = '', wifiAddress = () => '127.0.0.1', dataDir = ':memory:') {
-  const server = gameServer({ dataDir, publicUrl, wifiAddress });
+async function start(t, publicUrl = '', wifiAddress = () => '127.0.0.1', dataDir = ':memory:', photoLimitMB) {
+  const server = gameServer({ dataDir, publicUrl, wifiAddress, photoLimitMB });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const close = () => server.listening ? new Promise(resolve => server.close(resolve)) : undefined;
@@ -209,11 +209,11 @@ test('Для ссылки приглашения используется PUBLIC
   }
   assert.equal((await post('state', session)).joinUrl, publicUrl + '/room/' + session.code);
   await post('state', session, 403, 'https://elsewhere.example');
-  for (const resource of ['/server.mjs', '/game.mjs', '/facts.mjs', '/data/rooms.sqlite', '/.gitignore']) {
+  for (const resource of ['/server.mjs', '/game.mjs', '/facts.mjs', '/photos.mjs', '/party.svg', '/data/rooms.sqlite', '/.gitignore']) {
     assert.equal((await fetch(base + resource)).status, 404);
   }
   const files = readdirSync(new URL('../public/', import.meta.url), { recursive: true, withFileTypes: true });
-  for (const file of files.filter(f => f.isFile() && !f.name.startsWith('.'))) {
+  for (const file of files.filter(f => f.isFile() && !f.name.startsWith('.') && f.name !== 'party.svg')) {
     const asset = (file.parentPath.endsWith('/fonts') ? '/fonts/' : '/') + file.name;
     const res = await fetch(base + asset, { method: 'HEAD' });
     assert.equal(res.status, 200, asset);
@@ -406,4 +406,178 @@ test('После перезапуска SQLite сохраняет ответы �
   assert.equal((await post('state', player)).me.answers, undefined);
   assert.equal((await post('state', host)).players.length, 1);
   await post('action', { ...player, type: 'answers', ready: false, answers: [] }, 409);
+});
+
+// Synthetic uniform grey JPEG. Every block has zero DC delta and an immediate
+// end-of-block. Two 8-bit codes per component let us exercise real upload sizes.
+function jpeg(size = 8) {
+  function segment(marker, values) {
+    const n = values.length + 2;
+    return Buffer.from([255, marker, n >> 8, n & 255, ...values]);
+  }
+  const dimension = [size >> 8, size & 255];
+  const counts = Array(16).fill(0);
+  counts[7] = 1;
+  return Buffer.concat([
+    Buffer.from([255, 216]),
+    segment(224, [74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]),
+    segment(219, [0, ...Array(64).fill(1)]),
+    segment(192, [8, ...dimension, ...dimension, 3, 1, 17, 0, 2, 17, 0, 3, 17, 0]),
+    segment(196, [0, ...counts, 0, 16, ...counts, 0]),
+    segment(218, [3, 1, 0, 2, 0, 3, 0, 0, 63, 0]),
+    Buffer.alloc(6 * Math.ceil(size / 8) ** 2),
+    Buffer.from([255, 217]),
+  ]);
+}
+const photoData = b => 'data:image/jpeg;base64,' + b.toString('base64');
+const photoTopic = { title: 'Кадр года', prompt: 'Выберите фото', type: 'image' };
+const photoURL = (base, code, cardId) => base + '/api/photo/' + code + '/' + cardId;
+
+test('Фото доступны только в открытой карточке и переживают перезапуск, в выдаче JSON их нет', async t => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'year-stories-photos-'));
+  const before = await start(t, '', undefined, dataDir);
+  const questions = [photoTopic, { ...settings.questions[0], type: 'text' }, photoTopic];
+  const admin = await before.post('create', { questions });
+  const { code } = admin;
+  const other = await before.post('create', settings);
+  assert.deepEqual((await before.post('form', { code })).questions, questions);
+  const sessions = [], forms = [];
+  for (let i = 1; i <= 3; i++) {
+    const form = submission(code, 'Гость ' + i,
+      [photoData(jpeg(i * 8)), 'Музыка ' + i, photoData(jpeg(128 + i * 8))]);
+    const player = await before.post('submit', form);
+    sessions.push(player);
+    forms.push(form);
+    assert.deepEqual(await before.post('submit', form), player);
+    await before.post('submit', { ...form, answers: [...form.answers].reverse() }, 409);
+    await before.post('action', { ...player, type: 'answers', answers: ['а', 'б', 'в'], ready: true }, 409);
+    assert.equal((await before.post('state', player)).me.answers, undefined);
+  }
+  const board = await before.post('action', { ...admin, type: 'start' });
+  assert.equal(board.cards.length, 9);
+  const cardId = board.cards[0].id;
+  const url = photoURL(before.base, code, cardId);
+  assert.equal((await fetch(url)).status, 404);
+  const vote = await before.post('action', { ...admin, type: 'pick', cardId });
+  assert.equal(vote.round.answer, '');
+  assert.equal(vote.round.authorId, undefined);
+  const first = await fetch(url);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('cache-control'), 'no-store');
+  assert.equal(first.headers.get('content-type'), 'image/jpeg');
+  assert.equal(first.headers.get('cross-origin-resource-policy'), 'same-origin');
+  const bytes = Buffer.from(await first.arrayBuffer());
+  await before.close();
+
+  const db = new DatabaseSync(join(dataDir, 'rooms.sqlite'), { readOnly: true });
+  const { payload } = db.prepare('SELECT payload FROM rooms WHERE code = ?').get(code);
+  const stored = db.prepare('SELECT count(*) AS n FROM photos WHERE room = ? AND typeof(jpeg) = ?').get(code, 'blob');
+  db.close();
+  assert.equal(stored.n, 6);
+  assert.ok(!payload.includes('data:image/'));
+  const privateAnswer = JSON.parse(payload).players[0].answers[0];
+
+  const { base, post } = await start(t, '', undefined, dataDir);
+  assert.deepEqual(await post('submit', forms[0]), sessions[0]);
+  const missing = await fetch(photoURL(base, other.code, cardId));
+  const unknown = await fetch(photoURL(base, 'IIIII', cardId));
+  assert.equal(missing.status, 404);
+  assert.equal(unknown.status, 404);
+  assert.equal(await missing.text(), await unknown.text());
+  const action = (type, id) => post('action', { ...admin, type, cardId: id, force: true });
+  let bonuses = 0;
+  for (const card of board.cards) {
+    if (card.id !== cardId) await action('pick', card.id);
+    const currentURL = photoURL(base, code, card.id);
+    const current = await fetch(currentURL);
+    const image = card.q !== 1;
+    assert.equal(current.status, image ? 200 : 404);
+    for (const session of [{ code }, admin, ...sessions]) {
+      const shown = await post('state', session);
+      assert.equal(shown.round.authorId, undefined);
+      assert.equal(shown.round.answer === '', image);
+      assert.doesNotMatch(JSON.stringify(shown), /data:image|\/api\/photo/);
+      assert.ok(!JSON.stringify(shown).includes(privateAnswer));
+    }
+    const { round } = await action('reveal', card.id);
+    const index = board.players.findIndex(p => p.id === round.authorId);
+    if (image) {
+      const got = Buffer.from(await current.arrayBuffer());
+      assert.equal(photoData(got), forms[index].answers[card.q]);
+      if (card.id === cardId) assert.deepEqual(got, bytes);
+      assert.equal((await fetch(currentURL)).status, 200);
+    } else assert.equal(round.answer, forms[index].answers[card.q]);
+    if (round.surprise) {
+      bonuses++;
+      await action('bonus', card.id);
+      assert.equal((await fetch(currentURL)).status, image ? 200 : 404);
+    }
+    await action('next', card.id);
+    assert.equal((await fetch(currentURL)).status, 404);
+  }
+  assert.equal(bonuses, 2);
+});
+
+test('JPEG проверяется на сервере. Нельзя подменить формат, пронести метаданные или войти без анкеты', async t => {
+  const { post } = await start(t);
+  const { code } = await post('create', { questions: [photoTopic] });
+  await post('create', { questions: [{ ...photoTopic, type: 'file' }] }, 400);
+  await post('create', { questions: Array(3).fill(photoTopic), demo: true }, 400);
+  await post('join', { code, name: 'Пользователь' }, 409);
+  const sample = jpeg();
+  const valid = photoData(sample);
+  const metadata = marker => Buffer.concat([sample.subarray(0, 20),
+    Buffer.from([255, marker, 0, 8, 69, 120, 105, 102, 0, 0]), sample.subarray(20)]);
+  for (const invalid of [
+    '', null, {}, 'Произвольный текст', valid.replace('jpeg', 'png'), valid + '!',
+    photoData(Buffer.from('not a jpeg')), photoData(sample.subarray(0, -2)),
+    photoData(Buffer.concat([sample, Buffer.from('extra')])),
+    photoData(metadata(225)), photoData(metadata(254)), photoData(metadata(226)),
+    photoData(jpeg(0)), photoData(jpeg(1601)), photoData(Buffer.from([255, 216, 255, 217])),
+  ]) await post('submit', submission(code, 'Гость', [invalid]), 400);
+  await post('submit', submission(code, 'Гость', [photoData(Buffer.alloc(240 * 1024 + 1))]), 413);
+  await post('submit', submission(code, 'Гость', ['x'.repeat(3400 * 1024)]), 413);
+  assert.deepEqual((await post('state', { code })).players, []);
+  const ten = await post('create', { questions: Array(10).fill(photoTopic) });
+  const form = submission(ten.code, 'Гость', Array(10).fill(photoData(jpeg(1600))));
+  await post('action', { ...ten, type: 'answers', answers: [form.answers[0]] }, 413);
+  const player = await post('submit', form);
+  assert.equal((await post('state', player)).players[0].ready, true);
+});
+
+test('Квота откатывает всю анкету, удаление игрока освобождает место для фото', async t => {
+  const { post } = await start(t, 'https://test.example', undefined, ':memory:', 0.001);
+  const host = await post('create', { questions: [photoTopic, photoTopic] });
+  const { code } = host;
+  const small = photoData(jpeg(8));
+  await post('submit', submission(code, 'Гость', [small, photoData(jpeg(128))]), 507);
+  assert.equal((await post('state', host)).players.length, 0);
+  const form = submission(code, 'Гость', [small, small]);
+  const guest = await post('submit', form);
+  const second = submission(code, 'Второй', [small, photoData(jpeg(72))]);
+  await post('submit', second, 507);
+  assert.deepEqual(await post('submit', form), guest);
+  const playerId = (await post('state', guest)).me.id;
+  await post('action', { ...host, type: 'remove', playerId });
+  await post('submit', second);
+  await post('submit', form, 409);
+});
+
+test('Wi-Fi открывает фотографии только для разрешённых комнат', async t => {
+  const { post } = await start(t);
+  const admin = await post('create', { questions: [photoTopic] });
+  const { code } = admin;
+  const other = await post('create', settings);
+  await post('wifi', { ...other, enabled: true });
+  const mobile = new URL((await post('state', other)).joinUrl).origin;
+  for (let i = 0; i < 3; i++) await post('submit', submission(code, 'Игрок ' + i, [photoData(jpeg())]));
+  const board = await post('action', { ...admin, type: 'start' });
+  const cardId = board.cards[0].id;
+  await post('action', { ...admin, type: 'pick', cardId });
+  const url = photoURL(mobile, code, cardId);
+  assert.equal((await fetch(url)).status, 403);
+  await post('wifi', { ...admin, enabled: true });
+  assert.equal((await fetch(url)).status, 200);
+  await post('wifi', { ...admin, enabled: false });
+  assert.equal((await fetch(url)).status, 403);
 });

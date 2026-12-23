@@ -1,5 +1,6 @@
 import { icon, esc, btn, submit, questions, yearQuestions, sameQuestion, library, groups, rules, plural } from './ui.js'
 import { board, stage, final } from './game.js'
+import { setupPhotoFields, validatePhotoFields } from './photos.js'
 import { lobby, roster, invite, preview, questionHelp, questionnaire, waiting, ticketView } from './preparation.js'
 
 const $ = selector => document.querySelector(selector)
@@ -91,7 +92,7 @@ function setup(initial='friends') {
           <button type="button" data-preset="year">Итоги года · 10</button>
         </div>
         <div class="spread"><strong>Вопросы для всех</strong><span id="amount" class="muted"></span></div>
-        <p class="muted">Нажмите на тему, чтобы посмотреть или изменить вопрос.</p>
+        <p class="muted">Нажмите на тему, чтобы изменить вопрос или выбрать тип ответа.</p>
         <div id="topics"></div>
         <div class="spread" id="add-topic">${btn('catalog','Все темы','link','plus')}${btn('add','Свой вопрос','link','edit')}</div>
       </section>
@@ -126,7 +127,8 @@ const topicLimit = 10
 function currentTopics() {
   const data = new FormData($('#create'))
   const prompts=data.getAll('prompt')
-  return data.getAll('title').map((title,i)=>({title,prompt:prompts[i]}))
+  const types=data.getAll('questionType')
+  return data.getAll('title').map((title,i)=>({title,prompt:prompts[i],type:types[i]}))
 }
 function selectTopics() {
   const current = currentTopics()
@@ -143,7 +145,7 @@ function selectTopics() {
     ${pool.slice(from,to).map((q,i)=>{
       const index = i+from
       return `<label class="catalog-row"><input type="checkbox" value="${index}" ${selected.has(index)?'checked':''}>
-        <span><b>${index>=first?(index-first+1)+'. ':''}${esc(q.title)||'Свой вопрос'}</b>${esc(q.prompt)}</span></label>`
+        <span><b>${index>=first?(index-first+1)+'. ':''}${esc(q.title)||'Свой вопрос'}${q.type==='image'?' · Фото':''}</b>${esc(q.prompt)}</span></label>`
     }).join('')}</section>`
   picker.innerHTML=`
     <div class="spread"><h2 id="picker-title">Выберите темы</h2>
@@ -194,17 +196,24 @@ function addTopic(q, edit=false) {
   const group = document.createElement('div')
   group.className='topic'
   group.innerHTML = `<details ${edit?'open':''}>
-    <summary><span>${esc(q.title)||'Свой вопрос'}</span>${icon('edit')}</summary>
+    <summary><span>${esc(q.title)||'Свой вопрос'}</span><span class="picture-tag" title="Вопрос-картинка" ${q.type==='image'?'':'hidden'}>${icon('image')}Фото</span>${icon('edit')}</summary>
     <div class="stack">
       <label>Тема<input required maxlength="30" name="title" value="${esc(q.title)}" placeholder="Например, Моя песня"></label>
+      <label>Тип вопроса<select name="questionType">
+        <option value="text">Текстовый вопрос</option>
+        <option value="image" ${q.type==='image'?'selected':''}>Вопрос-картинка</option>
+      </select></label>
+      <p class="picture-description muted" ${q.type==='image'?'':'hidden'}>В ответ каждый загрузит одну фотографию. При открытии карточки все увидят снимок без подписи.</p>
       <label>Вопрос<textarea name="prompt" required maxlength="180" rows="3" placeholder="О чём хочется спросить друзей?">${esc(q.prompt)}</textarea></label>
       <div class="author-help">${questionHelp(q)}</div>
     </div></details>${btn('removeTopic','','link','close','aria-label="Убрать вопрос"')}`
   $('#topics').append(group)
   group.oninput=()=>{
     const title=group.querySelector('input').value
+    const type=group.querySelector('select').value
+    group.querySelector('.picture-tag').hidden=group.querySelector('.picture-description').hidden=type!=='image'
     group.querySelector('summary span').textContent=title || 'Свой вопрос'
-    group.querySelector('.author-help').innerHTML=questionHelp({title,prompt:group.querySelector('textarea').value})
+    group.querySelector('.author-help').innerHTML=questionHelp({title,type,prompt:group.querySelector('textarea').value})
   }
   group.addEventListener('invalid',()=>group.querySelector('details').open=true,true)
   updateTopics()
@@ -234,7 +243,8 @@ function joinForm() {
   modal.querySelector('[name=code]').focus()
 }
 async function request(path,data) {
-  const response = await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)})
+  const response = await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(path==='submit'?60000:10000)})
+  if(response.status===413) throw Object.assign(new Error('Анкета слишком большая. Попробуйте выбрать снимок поменьше.'),{status:413})
   if(!response.headers.get('content-type')?.includes('application/json')) throw new Error('Сервер временно недоступен. Попробуйте ещё раз.')
   const result = await response.json()
   if(!response.ok) throw Object.assign(new Error(result.error),{status:response.status})
@@ -250,7 +260,7 @@ function remember({code,token},role='player',demo=false) {
   if(!demo) localStorage.setItem(asHost?'year-stories/latest-host':'year-stories/latest',code)
   if(asHost) location.assign('/host/'+code)
   else {
-    localStorage.removeItem(draftKey)
+    clearDraft()
     location.replace('/room/'+code)
   }
 }
@@ -305,7 +315,7 @@ function apply(next) {
       $('#session').insertAdjacentHTML('beforeend', btn(next.wifi?'wifiOff':'wifiOn',
         next.wifi?'Закрыть доступ':'Открыть доступ по Wi-Fi','link wifi', 'devices'))
     }
-    if (phase!=='lobby' && !presenting) localStorage.removeItem(draftKey)
+    if (phase!=='lobby' && !presenting) clearDraft()
   }
   if(phase==='lobby') {
     if(presenting) {
@@ -315,7 +325,7 @@ function apply(next) {
     } else {
       const ready=next.players.find(p=>p.id===next.me.id).ready
       if (ready && !$('.received')) {
-        localStorage.removeItem(draftKey)
+        clearDraft()
         main.innerHTML=waiting(next)
         window.scrollTo(0,0)
       } else if(!ready && !$('#answers')) showQuestionnaire(next)
@@ -369,7 +379,7 @@ async function poll() {
       $('#network').hidden=true
       if(!screen) {
         localStorage.removeItem(admin?hostKey(code):key(code))
-        if(!admin) localStorage.removeItem(draftKey)
+        if(!admin) clearDraft()
       }
       if (modal.open) modal.close()
       main.innerHTML=`<section class="solo panel stack"><h2>${esc(e.message)}</h2><a href="/" class="btn">На главную</a></section>`
@@ -400,6 +410,34 @@ function setWifi(enabled) {
     apply(data)
   })
 }
+// Store photos separately so editing a few words never rewrites megabytes.
+// The server receives a single submission, even for a mixed questionnaire.
+let photoDB
+function photoDraft(id,operation,photos) {
+  photoDB ??= new Promise((resolve,reject)=>{
+    const request=indexedDB.open('story-party-drafts',1)
+    request.onupgradeneeded=()=>request.result.createObjectStore('pictures')
+    request.onsuccess=()=>resolve(request.result)
+    request.onerror=request.onblocked=()=>reject(new Error('Не удалось открыть хранилище'))
+  })
+  return photoDB.then(db=>new Promise((resolve,reject)=>{
+    const tx=db.transaction('pictures',operation==='get'?'readonly':'readwrite')
+    const store=tx.objectStore('pictures')
+    const key=draftKey+'/'+id
+    const result=operation==='put'?store.put(photos,key):store[operation](key)
+    tx.oncomplete=()=>resolve(result.result)
+    tx.onabort=tx.onerror=()=>reject(tx.error)
+  }))
+}
+function clearDraft() {
+  const draft=readDraft()
+  if(draft?.pictures) photoDraft(draft.submissionId,'delete').catch(()=>{})
+  localStorage.removeItem(draftKey)
+}
+function draftWarning() {
+  const note=$('.draft-note')
+  if(note) note.textContent='Браузер не смог сохранить весь черновик. Отправьте ответы до закрытия страницы.'
+}
 function readDraft() {
   try {
     const draft=JSON.parse(localStorage.getItem(draftKey))
@@ -407,32 +445,45 @@ function readDraft() {
   } catch {}
 }
 function updateMeter() {
-  const fields=[...$('#answers').querySelectorAll('textarea')]
+  const fields=[...$('#answers').querySelectorAll('[name=answer]')]
   let filled=0
   fields.forEach((field,i)=>{
     const done=Boolean(field.value.trim())
     if(done) filled++
-    field.setCustomValidity(!done && field.value ? 'Добавьте пару слов.' : '')
-    field.nextElementSibling.textContent=field.value.length>119?field.value.length+' / 160':''
+    if(field.type!=='hidden') {
+      field.setCustomValidity(!done && field.value ? 'Добавьте пару слов.' : '')
+      field.nextElementSibling.textContent=field.value.length>119?field.value.length+' / 160':''
+    }
     $('.meter').children[i].classList.toggle('filled',done)
   })
   $('#filled').textContent='Готово '+filled+' из '+fields.length
 }
-function showQuestionnaire(info) {
-  const draft=readDraft()
+function showQuestionnaire(info,draft=readDraft()) {
   submissionId=draft?.submissionId || Array.from(crypto.getRandomValues(new Uint8Array(32)),
     byte=>byte.toString(16).padStart(2,'0')).join('')
   document.title='Анкета · Вот ты кто!'
   document.body.classList.add('in-game')
   if(!info.me) $('#session').innerHTML=`<span class="pill">Игра ${esc(code)}</span>`
   main.innerHTML=questionnaire(info,draft||info.me)
+  setupPhotoFields($('#answers'),draft?.answers)
   if(!info.me && draft?.name) $('#answers [name=name]').value=draft.name
   updateMeter()
 }
-function saveDraft(pending=false) {
+function saveDraft(pending=false,photoChanged=false) {
   const data=new FormData($('#answers'))
   const draft={submissionId, id:state?.me?.id, name:data.get('name'), answers:data.getAll('answer'), pending}
-  localStorage.setItem(draftKey,JSON.stringify(draft))
+  const pictures={}
+  const answers=draft.answers.slice()
+  for (const field of $('#answers').querySelectorAll('[data-photo-index]')) {
+    const i=field.dataset.photoIndex
+    if(answers[i]) pictures[i]=answers[i]
+    answers[i]=''
+  }
+  const hasPhotos=Object.keys(pictures).length>0
+  try {
+    localStorage.setItem(draftKey,JSON.stringify({...draft,answers,pictures:hasPhotos}))
+    if(photoChanged) photoDraft(submissionId,hasPhotos?'put':'delete',pictures).catch(draftWarning)
+  } catch { draftWarning() }
   return draft
 }
 function pageNotice(title,text,action='<a href="/" class="btn">На главную</a>') {
@@ -443,6 +494,14 @@ async function loadForm() {
   try {
     const info=await request('form',{code})
     const draft=readDraft()
+    let failed=false
+    if(draft?.pictures) {
+      const saved=await photoDraft(draft.submissionId,'get').catch(()=>null)
+      failed=!saved
+      info.questions.forEach((q,i)=>{
+        if(q.type==='image') draft.answers[i]=saved?.[i]||''
+      })
+    }
     if (info.phase!=='lobby'||info.full) {
       // A server response may have been lost just before the host started.
       if(draft?.pending) {
@@ -454,7 +513,10 @@ async function loadForm() {
       }
       const title=info.phase==='finished'?'Игра завершена':info.phase!=='lobby'?'Игра уже началась':'Все места заняты'
       pageNotice(title,'Приём анкет закрыт. Уже отвечали? Откройте ссылку в браузере, где заполняли анкету.')
-    } else showQuestionnaire(info)
+    } else {
+      showQuestionnaire(info,draft)
+      if(failed) $('#answer-error').textContent='Черновик фотографий не открылся. Выберите снимки ещё раз.'
+    }
   } catch(e) {
     pageNotice('Не удалось открыть анкету',message(e),btn('retry','Попробовать снова')+'<a class="link" href="/">На главную</a>')
   }
@@ -464,9 +526,14 @@ async function sendForm(form) {
   error.textContent=''
   $('#name-error').textContent=''
   if(!token && localStorage.getItem(key(code))) return location.reload()
+  if(!validatePhotoFields(form)) return
   const draft=saveDraft(true)
   const fields=[...form.elements]
   fields.forEach(field=>field.disabled=true)
+  form.setAttribute('aria-busy','true')
+  const submitButton=form.querySelector('button[type=submit]')
+  const previous=submitButton.innerHTML
+  submitButton.textContent=form.querySelector('.photo-field')?'Отправляем ответы и фото…':'Отправляем…'
   try {
     if(token) {
       // An unfinished questionnaire in a room created by an earlier release.
@@ -478,6 +545,8 @@ async function sendForm(form) {
     }
   } catch(e) {
     fields.forEach(field=>field.disabled=false)
+    form.removeAttribute('aria-busy')
+    submitButton.innerHTML=previous
     if(e.status && /имя/i.test(e.message) && form.elements.name) {
       $('#name-error').textContent=message(e)
       form.elements.name.focus()
@@ -493,7 +562,7 @@ document.addEventListener('input',e=>{
   $('#answer-error').textContent=''
   if(e.target.name==='name') $('#name-error').textContent=''
   updateMeter()
-  saveDraft()
+  saveDraft(false,e.target.type==='hidden')
 })
 document.addEventListener('submit',e=>{
   e.preventDefault()
@@ -545,6 +614,13 @@ async function redeem(ticket) {
     pageNotice('Не получилось войти',message(e))
   }
 }
+document.addEventListener('error',e=>{
+  if(e.target.matches?.('.round-photo img')) {
+    const button=e.target.closest('button')
+    button.hidden=true
+    button.nextElementSibling.hidden=false
+  }
+},true)
 document.addEventListener('click',e=>{
   const button=e.target.closest('[data-do]')
   if (!button || button.disabled) return
@@ -563,6 +639,17 @@ document.addEventListener('click',e=>{
       break
     }
     case 'close':modal.close();break
+    case 'enlargePhoto':
+      open('Фотография',`<button type="button" class="photo-viewer" data-do="close" aria-label="Закрыть фотографию"><img src="${esc(button.querySelector('img').src)}" alt="Фотография участника крупным планом"></button>`)
+      break
+    case 'retryPhoto': {
+      const photo=button.previousElementSibling
+      const img=photo.querySelector('img')
+      button.hidden=true
+      photo.hidden=false
+      img.src=img.src
+      break
+    }
     case 'create':setup();break
     case 'join':joinForm();break
     case 'retry':location.reload();break

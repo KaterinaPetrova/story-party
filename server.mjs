@@ -1,4 +1,5 @@
 import { GameError, act, createRoom, form, joinRoom, randomCode, restoreRoom, state, submitForm } from './game.mjs';
+import { readPhoto } from './photos.mjs';
 import { networkInterfaces } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
@@ -13,7 +14,8 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const assets = new Map([
   ['/index.html', 'text/html; charset=utf-8'],
   ['/style.css', 'text/css; charset=utf-8'],
-  ...['app', 'game', 'preparation', 'qr', 'ui'].map(name => ['/' + name + '.js', 'text/javascript; charset=utf-8']),
+  ['/photos.css', 'text/css; charset=utf-8'],
+  ...['app', 'game', 'preparation', 'photos', 'qr', 'ui'].map(name => ['/' + name + '.js', 'text/javascript; charset=utf-8']),
   ...['logo', 'friends'].map(name => ['/' + name + '.svg', 'image/svg+xml']),
   ['/preview.png', 'image/png'],
   ...['GolosText-Regular', 'GolosText-Bold', 'Unbounded-ExtraBold'].map(name => ['/fonts/' + name + '.ttf', 'font/ttf']),
@@ -50,7 +52,10 @@ async function serveFile(req, res, path, guest = false) {
   res.end(req.method === 'HEAD' ? undefined : file);
 }
 
-async function readJson(req, publicUrl) {
+const ordinaryLimit = 64 * 1024;
+const uploadLimit = 3400 * 1024;
+
+async function readJson(req, publicUrl, large) {
   const { origin, host } = req.headers;
   if (origin && origin !== (publicUrl || 'http://' + host)) {
     throw new GameError('Откройте игру по ссылке ведущего.', 403);
@@ -58,7 +63,7 @@ async function readJson(req, publicUrl) {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw new GameError('Нужны данные в формате JSON.', 415);
   }
-  const maxBytes = 65536;
+  const maxBytes = large ? uploadLimit : ordinaryLimit;
   if (Number(req.headers['content-length']) > maxBytes) {
     req.resume();
     throw new GameError('Слишком много данных.', 413);
@@ -70,14 +75,26 @@ async function readJson(req, publicUrl) {
     if (size > maxBytes) throw new GameError('Слишком много данных.', 413);
     chunks.push(chunk);
   }
+  const input = Buffer.concat(chunks, size);
+  if (size > ordinaryLimit && !input.includes('data:image/jpeg;base64,')) {
+    throw new GameError('Слишком много данных.', 413);
+  }
   let body;
   try {
-    body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+    body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(input));
   } catch {
     throw new GameError('Не удалось прочитать данные.');
   }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new GameError('Не удалось прочитать данные.');
+  }
+  if (size > ordinaryLimit) {
+    const uploads = Array.isArray(body.answers) && body.answers.length <= 10
+      ? body.answers.filter(a => typeof a === 'string' && a.startsWith('data:image/jpeg;base64,'))
+      : [];
+    if (size - uploads.reduce((n, a) => n + a.length, 0) > ordinaryLimit) {
+      throw new GameError('Слишком много данных.', 413);
+    }
   }
   return body;
 }
@@ -103,17 +120,29 @@ function inviteBase(req, publicUrl, lan) {
   return url.origin;
 }
 
-function openStore(dataDir) {
+function openStore(dataDir, photoLimitBytes) {
   const memory = dataDir === ':memory:';
   if (!memory) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(memory ? ':memory:' : join(dataDir, 'rooms.sqlite'));
   db.exec(`
     PRAGMA busy_timeout = 2500;
+    PRAGMA secure_delete = ON;
     CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY, payload TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS photos(
+      room TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+      player TEXT NOT NULL,
+      question INTEGER NOT NULL,
+      jpeg BLOB NOT NULL,
+      PRIMARY KEY(room, player, question)
+    );
   `);
   const select = db.prepare('SELECT payload FROM rooms WHERE code = ?');
   const insert = db.prepare('INSERT INTO rooms (code, payload) VALUES (?, ?)');
   const update = db.prepare('UPDATE rooms SET payload = ? WHERE code = ?');
+  const addPhoto = db.prepare('INSERT INTO photos (room, player, question, jpeg) VALUES (?, ?, ?, ?)');
+  const deletePhotos = db.prepare('DELETE FROM photos WHERE room = ? AND player = ?');
+  const photoBytes = db.prepare('SELECT coalesce(sum(length(jpeg)), 0) AS total FROM photos');
+  const getPhoto = db.prepare('SELECT jpeg FROM photos WHERE room = ? AND player = ? AND question = ?');
 
   function execute(path, body, base) {
     if (path === '/api/create') {
@@ -136,10 +165,23 @@ function openStore(dataDir) {
       result = { code, token: joinRoom(room, body) };
     } else if (path === '/api/submit') {
       const count = room.players.length;
-      result = { code, token: submitForm(room, body) };
+      const photos = new Map();
+      result = { code, token: submitForm(room, body, (q, raw) => {
+        const jpeg = readPhoto(raw);
+        photos.set(q, jpeg);
+        return jpeg;
+      }) };
       if (count === room.players.length) return result;
+      if (photos.size && Number.isFinite(photoLimitBytes)) {
+        const extra = [...photos.values()].reduce((sum, jpeg) => sum + jpeg.length, 0);
+        if (photoBytes.get().total + extra > photoLimitBytes) {
+          throw new GameError('На сервере закончилось место для фотографий. Сообщите ведущему.', 507);
+        }
+      }
+      for (const [q, jpeg] of photos) addPhoto.run(code, room.players[count].id, q, jpeg);
     } else {
       act(room, body.token, body);
+      if (body.type === 'remove') deletePhotos.run(code, body.playerId);
       result = state(room, body.token, joinUrl);
     }
     update.run(JSON.stringify(room), code);
@@ -147,6 +189,19 @@ function openStore(dataDir) {
   }
 
   return {
+    photo(code, cardId) {
+      // The author may be reassigned at pick time. Resolve the current card
+      // server-side and never accept a player ID or question index from a URL.
+      const row = select.get(code);
+      const room = row && JSON.parse(row.payload);
+      const unavailable = new GameError('Фото недоступно.', 404);
+      if (room?.round?.cardId !== cardId || !['vote', 'reveal', 'bonus'].includes(room.phase)) throw unavailable;
+      const card = room.cards.find(c => c.id === cardId && c.used);
+      if (!card || room.questions[card.q]?.type !== 'image') throw unavailable;
+      const photo = getPhoto.get(code, card.authorId, card.q);
+      if (!photo) throw unavailable;
+      return photo.jpeg;
+    },
     request(path, body, base) {
       if (path === '/api/state' || path === '/api/form') return execute(path, body, base);
       db.exec('BEGIN IMMEDIATE');
@@ -295,6 +350,7 @@ export function requestLimits(publicMode) {
 
 export function gameServer({
   host = '127.0.0.1', dataDir = join(root, 'data'), publicUrl = '', wifiAddress = () => localAddress(false),
+  photoLimitMB = publicUrl ? 1024 : Infinity,
 } = {}) {
   if (publicUrl) {
     const url = new URL(publicUrl);
@@ -303,7 +359,9 @@ export function gameServer({
     }
     publicUrl = url.origin;
   }
-  const store = openStore(dataDir);
+  if (!(photoLimitMB > 0)) throw new Error('PHOTO_LIMIT_MB должен быть положительным числом.');
+  const store = openStore(dataDir, photoLimitMB * 1024 * 1024);
+  let largeUploads = 0;
   const transfers = deviceTransfers(store);
   const lan = host === '0.0.0.0' && !publicUrl && localAddress();
   const limited = requestLimits(Boolean(publicUrl));
@@ -317,11 +375,35 @@ export function gameServer({
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'");
     const path = req.url.split('?')[0];
     try {
+      const match = /^\/api\/photo\/([A-Z]{5})\/([A-Za-z0-9_-]{12})$/.exec(path);
+      if (req.method === 'GET' && match) {
+        const [, code, cardId] = match;
+        if (guest && wifi.url(code) !== 'http://' + req.headers.host) {
+          throw new GameError('Вход по Wi-Fi закрыт.', 403);
+        }
+        const jpeg = limited(req.socket.remoteAddress, '/api/photo', code, () => store.photo(code, cardId));
+        res.writeHead(200, {
+          'Content-Type': 'image/jpeg', 'Content-Length': jpeg.length,
+          'Cross-Origin-Resource-Policy': 'same-origin',
+        });
+        return res.end(jpeg);
+      }
       if (req.method === 'GET' || req.method === 'HEAD') return await serveFile(req, res, path, guest);
       if (req.method !== 'POST' || !/^\/api\/(?:create|join|form|submit|transfer|redeem|action|state|wifi)$/.test(path)) {
         throw new GameError('Страница не найдена.', 404);
       }
-      const body = await readJson(req, publicUrl);
+      const large = path === '/api/submit' && Number(req.headers['content-length'] ?? Infinity) > ordinaryLimit;
+      if (large && largeUploads >= 2) {
+        req.resume();
+        throw new GameError('Сейчас загружаются другие фотографии. Повторите отправку чуть позже.', 429);
+      }
+      let body;
+      if (large) largeUploads++;
+      try {
+        body = await readJson(req, publicUrl, large);
+      } finally {
+        if (large) largeUploads--;
+      }
       const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
       const shared = wifi?.url(code);
       if (guest && (!shared || 'http://' + req.headers.host !== shared ||
@@ -366,7 +448,8 @@ export function gameServer({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { HOST: host = '127.0.0.1', PORT: port = '3210', DATA_DIR: dataDir, PUBLIC_URL: publicUrl } = process.env;
-  const server = gameServer({ host, dataDir, publicUrl });
+  const photoLimitMB = process.env.PHOTO_LIMIT_MB ? Number(process.env.PHOTO_LIMIT_MB) : undefined;
+  const server = gameServer({ host, dataDir, publicUrl, photoLimitMB });
   server.listen(Number(port), host, () => {
     const local = host === '0.0.0.0' ? 'localhost' : host;
     console.log(`Вот ты кто!  http://${local}:${server.address().port}/`);

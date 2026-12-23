@@ -25,7 +25,7 @@ export function board(s) {
   const rows=s.questions.map((q,i)=>{
     const cards=s.cards.filter(c=>c.q===i)
     if(!cards.length || (topics && !topics.includes(i))) return ''
-    return `<section class="row"><h3>${esc(q.title)}</h3><div class="tiles">${cards.map((c,index)=>
+    return `<section class="row"><h3>${q.type==='image'?icon('image')+' ':''}${esc(q.title)}</h3><div class="tiles">${cards.map((c,index)=>
       `<button class="tile tone${i%6} ${c.used?'used':''}" data-do="pick" data-id="${c.id}" aria-label="${esc(q.title)}, карточка ${index+1}${c.used?', сыграна':''}" ${canPick&&!c.used?'':'disabled'}>${c.used?icon('check'):index+1}</button>`
     ).join('')}</div></section>`
   }).join('')
@@ -40,15 +40,16 @@ export function board(s) {
 }
 function vote(s) {
   const {me,players,round}=s
+  const photo=s.questions[round.q].type==='image'
   const waiting=players.length-round.voted
   let choices=''
-  if(s.role!=='player') choices=`<h2>Чья история?</h2>${s.demo?'<p>В демо игроки голосуют автоматически.</p>':waiting?'<p>Голосуйте на своих телефонах.</p>':''}`
+  if(s.role!=='player') choices=`<h2>${photo?'Чьё фото?':'Чья история?'}</h2>${s.demo?'<p>В демо игроки голосуют автоматически.</p>':waiting?'<p>Голосуйте на своих телефонах.</p>':''}`
   else {
     if(me.vote!==undefined) choices=`<div class="voted">${icon('check')} ${me.isAuthor?'Ваш прогноз — '+me.vote:'Ваш выбор — '+name(s,me.vote)}</div>`
-    else if(me.isAuthor) choices=`<h3>Это ваша история!</h3><p>Как думаете, сколько человек вас узнают?</p>
+    else if(me.isAuthor) choices=`<h3>${photo?'Это ваше фото!':'Это ваша история!'}</h3><p>Как думаете, сколько человек вас узнают?</p>
       <div class="numbers">${players.map((_,i)=>btn('vote',i,'','',`data-value="${i}"`)).join('')}</div>
       <span class="muted">Это прогноз без очков. Держите его в секрете.</span>`
-    else choices=`<h3>Кто это написал?</h3><div class="choices">${players.filter(p=>p.id!==me.id).map(p=>btn('vote',avatar(s,p)+'<span class="name">'+esc(p.name)+'</span>','','',`data-value="${p.id}"`)).join('')}</div>`
+    else choices=`<h3>${photo?'Кто прислал фото?':'Кто это написал?'}</h3><div class="choices">${players.filter(p=>p.id!==me.id).map(p=>btn('vote',avatar(s,p)+'<span class="name">'+esc(p.name)+'</span>','','',`data-value="${p.id}"`)).join('')}</div>`
   }
   return `<section class="center stack ballot">${choices}
     <div class="counter" role="status">${icon('people')}${waiting?'Голоса':'Все проголосовали'} · ${round.voted} из ${players.length}</div>
@@ -75,7 +76,7 @@ function reveal(s) {
   ]).get(s.questions[r.q].title)||'Что было дальше?'
   const correct=r.correct.map(id=>name(s,id)).join(', ')
   let result=''
-  if(me?.isAuthor) result='Это ваша история'
+  if(me?.isAuthor) result=topic.type==='image'?'Это ваше фото':'Это ваша история'
   else if(me) result=r.correct.includes(me.id)?'Вы угадали! +1 очко':me.vote===undefined?'Вы пропустили голосование':'В этот раз мимо'
   return `<section class="center stack ballot">
     <div class="author">${avatar(s,p)}${esc(p.name)}</div>
@@ -118,8 +119,14 @@ function quiz(s) {
 export function stage(s) {
   if(s.phase==='bonus') return quiz(s)
   const r=s.round, q=s.questions[r.q]
-  return `<div class="page stage"><div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
-    <div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p><h2 class="${r.answer.length>85?'long':''}">«${esc(r.answer)}»</h2></div>
+  const photo=q.type==='image'
+  const content=photo?`<button class="round-photo" type="button" data-do="enlargePhoto" aria-label="Увеличить фотографию">
+      <img src="/api/photo/${encodeURIComponent(s.code)}/${encodeURIComponent(r.cardId)}" alt="Фотография участника">
+      <span>${icon('zoom')}</span></button>
+      <button class="link photo-retry" type="button" data-do="retryPhoto" hidden>Загрузить снимок ещё раз</button>`:
+    `<h2 class="${r.answer.length>85?'long':''}">«${esc(r.answer)}»</h2>`
+  return `<div class="page stage${photo?' photo-stage':''}"><div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
+    <div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p>${content}</div>
     ${s.phase==='vote'?vote(s):reveal(s)}</div>`
 }
 export function final(s,screen) {

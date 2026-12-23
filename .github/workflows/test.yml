@@ -32,7 +32,7 @@ jobs:
           }
           wait_for_game
           grep -q 'Вот ты кто!' /tmp/home
-          for file in app.js preparation.js friends.svg preview.png; do
+          for file in app.js preparation.js photos.js photos.css friends.svg preview.png; do
             curl -fsS "http://127.0.0.1:3210/$file" | cmp - "public/$file"
           done
           code=$(curl -fsS -H 'Content-Type: application/json' \

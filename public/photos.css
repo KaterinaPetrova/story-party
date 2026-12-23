@@ -1,0 +1,32 @@
+.photo-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 12px;
+  padding: 18px 14px;
+  border: 2px dashed #b6a8ce;
+  border-radius: 16px;
+  background: #f7f3ff;
+  text-align: center;
+  min-width: 0;
+}
+.photo-field [hidden], .photo-error:empty, .photo-status:empty {display: none}
+.photo-preview {
+  max-width: 100%;
+  max-height: min(45svh, 340px);
+  object-fit: contain;
+  border-radius: 10px;
+}
+.photo-actions {display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 16px}
+.photo-pick {background: var(--lilac); padding: 0 15px}
+.photo-pick:hover {background: #dbc9ff}
+.photo-remove {min-height: 44px; font-size: 15px}
+.photo-note, .photo-error, .photo-status {font-size: 14px; line-height: 1.4}
+.photo-note {color: var(--muted)}
+.photo-error {color: #a6361e; font-weight: 700}
+.photo-status {font-weight: 700}
+@media(max-width: 400px) {
+  .photo-field {padding: 14px 9px}
+  .photo-actions {gap: 0 12px}
+  .photo-pick {font-size: 15px; padding: 0 11px}
+}

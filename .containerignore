@@ -5,6 +5,7 @@
 !.containerignore
 !package.json
 !server.mjs
+!photos.mjs
 !game.mjs
 !content.mjs
 !facts.mjs
@@ -15,6 +16,8 @@ public/*
 !public/app.js
 !public/game.js
 !public/preparation.js
+!public/photos.js
+!public/photos.css
 !public/ui.js
 !public/qr.js
 !public/friends.svg
