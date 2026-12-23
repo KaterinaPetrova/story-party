@@ -127,13 +127,25 @@ export const fastQuestions = [
   {title:'Кровать пишет отзыв',prompt:'Если бы твоя кровать оставила о тебе отзыв после секса, сколько звёзд она бы поставила и что написала? Например, «★★☆☆☆ Всю работу делала я. И орала тоже я».'},
 ]
 
+export const danceQuestions = [
+  {title:'Социальные танцы · Мой фейл',prompt:'Какой свой косяк на танцполе ты выдаёшь за фирменное движение? Дай ему название. Например, «Гордый фламинго» — наступаю себе на шнурок и жду спасения.'},
+  {title:'Взгляд полон страсти',prompt:'О чём ты на самом деле думаешь, когда томно смотришь партнёру в глаза? Например, «Раз, два, три… А чья это рука?»'},
+  {title:'Последний танец, честно',prompt:'Что написали бы тебе ноги в три ночи после пятого «ну всё, это последний танец»? Например, «Левая вышла из чата. Правая ищет такси».'},
+]
+
 export const presets = [
   {id:'meet', title:'Знакомство', topics:meetQuestions},
   {id:'year', title:'Новый год', topics:yearQuestions},
+  {id:'dance', title:'Танцы Fast', topics:danceQuestions},
   {id:'fast', title:'Секс Fast', topics:fastQuestions, adult:true},
 ]
 
 const stickers = {
+  dance:`<path d="M32 2v10"/><g transform="rotate(-16 32 36)">
+    <circle cx="32" cy="36" r="24" fill="#d0b4ff"/>
+    <path d="M32 12v48M8 36h48M12 23q20 4 40 0M12 49q20-4 40 0M32 12c-18 4-18 44 0 48M32 12c18 4 18 44 0 48" stroke-width="2.2"/>
+    <path fill="#fffefa" d="M44 18q-1 10-10 11 9 2 10 11 2-9 10-11-8-1-10-11Z"/></g>
+    <path fill="#fffefa" d="M12 3q-1 9-9 10 8 2 9 10 2-8 9-10-7-1-9-10Zm45 40q-1 9-9 10 8 2 9 10 2-8 9-10-7-1-9-10Z"/>`,
   meet:`<g transform="rotate(-9 30 30)">
     <path fill="#fffefa" d="M7 15Q7 7 15 7H42Q50 7 50 15V31Q50 39 42 39H27L15 48V39Q7 39 7 31Z"/>
     <path d="M18 19v3m8-3v3m-9 5q5 6 10 0"/></g>
@@ -151,7 +163,7 @@ const stickers = {
 export function presetCards() {
   return presets.map(({id,title,topics,adult})=>{
     const n=topics.length
-    const detail=n+' '+plural(n,'вопрос','вопроса','вопросов')+(topics.some(q=>q.type==='image')?', один с фото':'')
+    const detail=n+' '+plural(n,'вопрос','вопроса','вопросов')+(topics.some(q=>q.type==='image')?' · с фото':'')
     return `<button type="button" class="quick-set set-${id}" data-do="create" data-value="${id}">
       <svg class="sticker" aria-hidden="true" viewBox="0 0 68 66" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${stickers[id]}</svg>
       <span><strong>${title}${adult?'<small>18+</small>':''}</strong>${detail}</span>${icon('arrow')}</button>`

@@ -5,12 +5,12 @@ import { presets, presetCards } from '../public/ui.js';
 import { hostedRoomRow, matchPreset } from '../public/history.js';
 import { stage } from '../public/game.js';
 
-test('Три набора на главной создают независимые комнаты с бонусами и распознаются после сохранения', () => {
+test('Четыре набора на главной создают независимые комнаты с бонусами и распознаются после сохранения', () => {
   const home = presetCards();
-  assert.equal((home.match(/data-do="create"/g) ?? []).length, 3);
+  assert.equal((home.match(/data-do="create"/g) ?? []).length, 4);
   assert.match(home, /18\+/);
   assert.doesNotMatch(home, /Оушена/);
-  assert.deepEqual(presets.map(({id,topics}) => [id,topics.length]), [['meet',6],['year',10],['fast',3]]);
+  assert.deepEqual(presets.map(({id,topics}) => [id,topics.length]), [['meet',6],['year',10],['dance',3],['fast',3]]);
   for (const set of presets) {
     assert.ok(home.includes('data-value="'+set.id+'"') && home.includes(set.title));
     assert.equal(new Set(set.topics.map(q => q.title)).size, set.topics.length);
