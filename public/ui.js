@@ -48,9 +48,9 @@ export const yearQuestions = [
   },
   {
     title:'Провал года',
-    prompt:'Что в этом году пошло так наперекосяк, что теперь смешно вспоминать?',
-    hint:'Вспомните кулинарный эксперимент, неловкую переписку или сюрприз, который вышел боком. Оставьте развязку для рассказа.',
-    example:'Торт пережил три пересадки. Последние два метра до стола оказались роковыми.',
+    prompt:'Что у вас в этом году не получилось?',
+    hint:'Вспомните упущенную возможность, неудачное решение или дело, которое так и не удалось довести до конца. Чего вы хотели и как всё вышло на самом деле?',
+    example:'После полугода подготовки мне не хватило одного балла для поступления.',
     followup:'В какой момент стало ясно, что план провалился?'
   },
   {
@@ -172,13 +172,20 @@ export function presetCards() {
 
 export const sameQuestion = (a,b) => a.title===b.title && a.prompt===b.prompt && (a.type||'text')===(b.type||'text')
 // Keep the original help for custom sets and games already in progress.
+export const previousYearFailure = {
+  title:'Провал года',
+  prompt:'Что в этом году пошло так наперекосяк, что теперь смешно вспоминать?',
+  hint:'Вспомните кулинарный эксперимент, неловкую переписку или сюрприз, который вышел боком. Оставьте развязку для рассказа.',
+  example:'Торт пережил три пересадки. Последние два метра до стола оказались роковыми.'
+}
 export const previousYearEnding = {
   title:'До сих пор мурашки',
   prompt:'Какой момент этого года вы вспоминаете так, будто снова там оказались?',
   hint:'Это может быть восторг, тревога, нежность или огромное облегчение. Можно оставить всего один звук, фразу или жест. Делитесь только тем, о чём вам комфортно говорить.',
   example:yearQuestions[9].example
 }
-const yearTopicsWithHelp = [...yearQuestions,previousYearEnding]
+export const previousYearTopics = new Map([[1,previousYearFailure],[9,previousYearEnding]])
+const yearTopicsWithHelp = [...yearQuestions,...previousYearTopics.values()]
 export const yearQuestion = q => yearTopicsWithHelp.find(item=>sameQuestion(item,q))
 
 export const groups = ["Бытовые улики","Смешно без контекста","Чем вы увлеклись","Люди рядом","Как вы изменились"]
