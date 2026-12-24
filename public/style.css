@@ -311,6 +311,24 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
 .tile{border:var(--edge);border-radius:15px;height:clamp(70px,6.6vw,104px);max-width:190px;box-shadow:0 3px var(--ink);font:800 clamp(20px,2.2vw,34px) var(--title)}
 .tile:disabled{opacity:1}
 .tile.used{background:transparent;box-shadow:none;border:2px dashed #b6b09e;color:#99958d}
+.field[inert] .tile:not(.picked){opacity:.58;transition:opacity .16s}
+.tile.picked{
+  position:relative;z-index:1;transition:none;
+  box-shadow:0 5px var(--ink),inset 0 0 0 3px var(--white),0 0 0 2px var(--paper)
+}
+@media(prefers-reduced-motion:no-preference){
+  .tile.picked{animation:pick-card .44s ease-out both}
+  .story.opening{animation:open-story .18s ease-out}
+}
+@keyframes pick-card{
+  0%{transform:none;box-shadow:0 3px var(--ink)}
+  20%{transform:translateY(3px) scale(.93);box-shadow:0 0 var(--ink)}
+  65%{transform:translateY(-2px) scale(1.13)}
+  100%{transform:translateY(-1px) scale(1.08)}
+}
+@keyframes open-story{
+  from{transform:translateY(5px) scale(.985);opacity:.55}
+}
 .standings .rank{color:var(--muted);font-size:14px}
 .standings .person>b{font:800 21px var(--title)}
 .standings .person{font-weight:700}

@@ -297,6 +297,25 @@ async function guard(fn) {
   catch(e) { toast(message(e)) }
   finally { busy=false; document.body.removeAttribute('aria-busy') }
 }
+// A local press runs alongside the request. Other screens still have the
+// numbered tile on their board when the next poll brings the round.
+async function showPick(cardId, response) {
+  const tile = main.querySelector(`.tile[data-id="${CSS.escape(cardId)}"]`)
+  if (!tile || document.hidden) return response
+  const field = tile.closest('.field')
+  const {top,bottom} = tile.getBoundingClientRect()
+  if (top < 0 || bottom > window.innerHeight) tile.scrollIntoView({block:'center'})
+  field.inert = true
+  tile.classList.add('picked')
+  try {
+    const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 240 : 540
+    const [data] = await Promise.all([response, new Promise(done=>setTimeout(done,delay))])
+    return data
+  } finally {
+    tile.classList.remove('picked')
+    field.inert = false
+  }
+}
 function apply(next) {
   // Old links used one key for the host and first player. Separate it on first visit.
   if(next.role==='host' && !admin) {
@@ -358,6 +377,7 @@ function apply(next) {
     }
   } else {
     main.innerHTML = phase==='board'?board(next):phase==='finished'?final(next,screen):stage(next)
+    if(prev?.phase==='board' && phase==='vote') main.querySelector('.story')?.classList.add('opening')
     if(phase==='reveal' && next.round.surprise && (updated || prev?.round?.cardId!==next.round.cardId)) {
       main.querySelector('.bonus-splash')?.classList.add('play')
     }
@@ -403,7 +423,13 @@ async function poll() {
     if(current!==revision) return
     $('#network').hidden=true
     const serial=JSON.stringify(data)
-    if (serial!==lastSync) {apply(data); lastSync=serial}
+    if (serial!==lastSync) {
+      if (state?.phase==='board' && data.phase==='vote') {
+        await guard(()=>showPick(data.round.cardId))
+      }
+      apply(data)
+      lastSync=serial
+    }
   } catch(e) {
     if(current!==revision) return
     if(e.status===401 || e.status===404) {
@@ -435,7 +461,8 @@ function schedulePoll() {
 }
 function act(type,params={}) {
   return guard(async()=>{
-    const data = await request('action',{code,token,type,...params})
+    const response = request('action',{code,token,type,...params})
+    const data = type==='pick' ? await showPick(params.cardId,response) : await response
     lastSync=JSON.stringify(data)
     if(modal.open) modal.close()
     apply(data)
