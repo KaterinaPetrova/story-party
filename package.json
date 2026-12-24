@@ -1,6 +1,6 @@
 {
   "name": "story-party",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "type": "module",
   "private": true,
   "engines": { "node": ">=24" },

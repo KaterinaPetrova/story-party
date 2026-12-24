@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { demoAnswers, demoNames } from './content.mjs';
 import { facts } from './facts.mjs';
 import { awards, recordRound } from './awards.mjs';
+import { previousYearEnding, sameQuestion, yearQuestions } from './public/ui.js';
 
 export class GameError extends Error {
   constructor(message, status = 400) {
@@ -112,9 +113,16 @@ export function createRoom(code, { questions, surprises = true, demo = false, st
   return { room, token };
 }
 
-// Old rooms stored the host credential on player zero. Upgrade in memory on
-// read. The store persists it only with the next successful join or action.
+// Upgrade in memory on read. Persist only with the next successful join or action.
 export function restoreRoom(room) {
+  // Only the original ten-question preset still collecting responses.
+  if (room.phase === 'lobby' && room.questions.length === 10 &&
+      sameQuestion(room.questions[9], previousYearEnding) &&
+      room.questions.slice(0, 9).every((q, i) => sameQuestion(q, yearQuestions[i]))) {
+    const { title, prompt } = yearQuestions[9];
+    Object.assign(room.questions[9], { title, prompt });
+  }
+  // Old rooms stored the host credential on player zero.
   if (room.host) return room;
   if (room.phase === 'lobby') {
     room.host = room.players.shift();

@@ -104,9 +104,9 @@ export const yearQuestions = [
     followup:'Что в этой поездке невозможно было спланировать?'
   },
   {
-    title:'До сих пор мурашки',
-    prompt:'Какой момент этого года вы вспоминаете так, будто снова там оказались?',
-    hint:'Это может быть восторг, тревога, нежность или огромное облегчение. Можно оставить всего один звук, фразу или жест. Делитесь только тем, о чём вам комфортно говорить.',
+    title:'Переживание года',
+    prompt:'Какое событие этого года оставило в вас самый глубокий след?',
+    hint:'Вспомните момент, который особенно сильно вас затронул и надолго отпечатался в памяти. Это может быть восторг, страх, нежность, гордость, грусть или огромное облегчение. Иногда это большое жизненное событие, а иногда — один разговор, взгляд или объятие.',
     example:'Минут пять стояли в прихожей в обнимку. Даже рюкзаки не сняли.',
     followup:'Если хочется рассказать, какая деталь запомнилась сильнее всего?'
   }
@@ -171,7 +171,15 @@ export function presetCards() {
 }
 
 export const sameQuestion = (a,b) => a.title===b.title && a.prompt===b.prompt && (a.type||'text')===(b.type||'text')
-export const yearQuestion = q => yearQuestions.find(item=>sameQuestion(item,q))
+// Keep the original help for custom sets and games already in progress.
+export const previousYearEnding = {
+  title:'До сих пор мурашки',
+  prompt:'Какой момент этого года вы вспоминаете так, будто снова там оказались?',
+  hint:'Это может быть восторг, тревога, нежность или огромное облегчение. Можно оставить всего один звук, фразу или жест. Делитесь только тем, о чём вам комфортно говорить.',
+  example:yearQuestions[9].example
+}
+const yearTopicsWithHelp = [...yearQuestions,previousYearEnding]
+export const yearQuestion = q => yearTopicsWithHelp.find(item=>sameQuestion(item,q))
 
 export const groups = ["Бытовые улики","Смешно без контекста","Чем вы увлеклись","Люди рядом","Как вы изменились"]
 export const library = [

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { act, createRoom, joinRoom, restoreRoom, state } from '../game.mjs';
+import { act, createRoom, form, joinRoom, restoreRoom, state } from '../game.mjs';
 import { facts } from '../facts.mjs';
 
 const questions = Array.from({ length: 10 }, (_, q) => ({
@@ -422,14 +422,44 @@ test('Итоги года. Девять текстовых вопросов и �
   assert.ok(html.includes('accept="image/*"') && html.includes('id="answer-4"'));
   assert.equal(form.questions[4].type, 'image');
   assert.equal(questionHelp({...form.questions[4], type:'text'}), '');
+  const last = yearQuestion(form.questions[9]);
+  assert.equal(last.title, 'Переживание года');
+  assert.equal(last.prompt, 'Какое событие этого года оставило в вас самый глубокий след?');
+  assert.match(last.hint, /особенно сильно вас затронул и надолго отпечатался в памяти/);
+  assert.equal(last.example, 'Минут пять стояли в прихожей в обнимку. Даже рюкзаки не сняли.');
+  const hostPreview = preview(form);
   for (const q of form.questions) {
     const topic = yearQuestion(q);
     assert.ok(topic.hint && topic.example && topic.example.length <= 160 && topic.followup);
-    assert.ok(html.includes(topic.example) && preview(form).includes(topic.hint));
+    assert.ok(hostPreview.includes(topic.title));
+    for (const text of [topic.prompt, topic.hint, topic.example]) {
+      assert.ok(html.includes(text) && hostPreview.includes(text));
+    }
     assert.ok(!html.includes(topic.followup));
     assert.equal(questionHelp({...q, prompt:'Другой вопрос?'}), '');
   }
   assert.equal(questionHelp(initial[0]), '');
+});
+
+test('Прежняя ссылка на «Новый год» сохраняет ответы и показывает новое окончание только до старта', async () => {
+  const { previousYearEnding, yearQuestions } = await import('../public/ui.js');
+  const { questionnaire } = await import('../public/preparation.js');
+  const { room, token } = createRoom('ABCDE', { questions: [...yearQuestions.slice(0, 9), previousYearEnding] });
+  room.players.push({ id: 'one', name: 'Катя', ready: true, answers: Array(10).fill('Моя история') });
+  const restored = restoreRoom(structuredClone(room));
+  assert.deepEqual(restored.players, room.players);
+  assert.deepEqual(restored.questions.slice(0, 9), room.questions.slice(0, 9));
+  assert.equal(form(restored).questions[9].prompt, yearQuestions[9].prompt);
+  assert.equal(state(restored, token).questions[9].title, yearQuestions[9].title);
+  assert.ok(questionnaire(form(restored)).includes(yearQuestions[9].hint));
+  assert.deepEqual(restoreRoom(structuredClone(restored)), restored);
+
+  const started = { ...structuredClone(room), phase: 'board' };
+  assert.deepEqual(restoreRoom(started).questions, room.questions);
+  const custom = structuredClone(room);
+  custom.questions[0].title = 'Свой вопрос';
+  assert.equal(restoreRoom(custom).questions[9].title, previousYearEnding.title);
+  assert.ok(questionnaire(form(custom)).includes(previousYearEnding.hint));
 });
 
 test('Вопрос-картинка. На карточке виден снимок, а имя появляется только после голосования', async () => {
