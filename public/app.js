@@ -785,6 +785,13 @@ window.addEventListener('hashchange',()=>{
 })
 function openPresetLink() {
   if(location.hash==='#demo' && $('[data-do=demo]')) {
+    // Быстрый ответ до загрузки страницы может заменить главную в истории.
+    if(document.readyState!=='complete') {
+      window.addEventListener('load',()=>{
+        if(location.hash==='#demo') openPresetLink()
+      },{once:true})
+      return
+    }
     // Убираем якорь, чтобы кнопка «Назад» не запускала новое демо.
     history.replaceState(null,'',location.pathname)
     return $('[data-do=demo]').click()
