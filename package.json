@@ -1,6 +1,7 @@
 {
   "name": "story-party",
-  "version": "1.8.6",
+  "version": "1.8.7",
+  "license": "MIT",
   "type": "module",
   "private": true,
   "engines": { "node": ">=24" },

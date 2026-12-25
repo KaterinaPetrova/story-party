@@ -784,6 +784,11 @@ window.addEventListener('hashchange',()=>{
   if(!mode) openPresetLink()
 })
 function openPresetLink() {
+  if(location.hash==='#demo' && $('[data-do=demo]')) {
+    // Убираем якорь, чтобы кнопка «Назад» не запускала новое демо.
+    history.replaceState(null,'',location.pathname)
+    return $('[data-do=demo]').click()
+  }
   const set=presets.find(p=>'#'+p.id===location.hash)
   if(set && $('[data-do=create]')) setup(set.id)
 }
