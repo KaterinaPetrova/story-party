@@ -32,7 +32,7 @@ test('Коллективное заблуждение. Три секунды д�
   vote(3, 1);
   const before = state(room, host);
   const { voteEndsAt, ...untimedRound } = before.round;
-  assert.equal(voteEndsAt, now + 60_000);
+  assert.equal(voteEndsAt, now + 45_000);
   assert.equal(before.round.mistake, undefined);
   assert.throws(() => act(room, tokens[1], { type: 'reveal', cardId }), { status: 403 });
   act(room, host, { type: 'reveal', cardId });
@@ -73,7 +73,7 @@ test('Коллективное заблуждение. Три секунды д�
   assert.deepEqual(state(reloaded).players, shown.players);
 });
 
-test('После 60 секунд пауза отсчитывается от конца голосования, даже если телефоны спали', t => {
+test('После 45 секунд пауза отсчитывается от конца голосования, даже если телефоны спали', t => {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
   const { room, host, ids, tokens, cardId, vote } = setup(4);
@@ -81,7 +81,7 @@ test('После 60 секунд пауза отсчитывается от ко
   vote(2, 1, true);
   vote(3, 1);
   const original = JSON.stringify(room);
-  now += 59_999;
+  now += 44_999;
   const before = state(room, host);
   assert.equal(before.phase, 'vote');
   assert.equal(before.round.authorId, undefined);
@@ -106,7 +106,7 @@ test('После 60 секунд пауза отсчитывается от ко
   assert.equal(state(room).round.voteEndsAt, undefined);
 });
 
-test('Открытая карточка сохраняет 30 секунд и голоса, следующая даёт минуту', t => {
+test('Открытая карточка сохраняет 30 секунд и голоса, следующая даёт 45 секунд', t => {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
   const { room, host, cardId, vote } = setup(3);
@@ -121,10 +121,10 @@ test('Открытая карточка сохраняет 30 секунд и г
   assert.equal(result.players[1].score, 2);
   act(saved, host, { type: 'next', cardId });
   act(saved, host, { type: 'pick', cardId: saved.cards.find(c => !c.used).id });
-  assert.equal(state(saved).round.voteEndsAt, now + 60_000);
+  assert.equal(state(saved).round.voteEndsAt, now + 45_000);
   now += 30_000;
   assert.equal(state(saved).phase, 'vote');
-  now += 30_000;
+  now += 15_000;
   assert.equal(state(saved).phase, 'reveal');
 });
 
@@ -138,8 +138,8 @@ test('Карточку из старой версии раскрывает ве�
   act(room, host, { type: 'reveal', cardId, force: true });
   act(room, host, { type: 'next', cardId });
   act(room, host, { type: 'pick', cardId: room.cards.find(c => !c.used).id });
-  assert.equal(state(room).round.voteEndsAt, now + 60_000);
-  now += 60_000;
+  assert.equal(state(room).round.voteEndsAt, now + 45_000);
+  now += 45_000;
   const shown = state(room);
   assert.equal(shown.phase, 'reveal');
   assert.equal(shown.round.voted, 0);

@@ -116,7 +116,7 @@ test('Полная партия с одновременным голосован
     act(room, tokens[turn], pick);
     const shared = state(room);
     assert.equal(shared.me, null);
-    assert.deepEqual(state(room, host), { ...shared, role: 'host' });
+    assert.deepEqual(state(room, host), { ...shared, role: 'host', voteSeconds: 45 });
     assert.equal(shared.phase, 'vote');
     const author = tokens.findIndex(token => state(room, token).me.isAuthor);
     assert.deepEqual(shared.round, { cardId, q, answer: `История ${author}.${q}`, voted: 0, voteEndsAt: room.round.voteEndsAt });
@@ -565,7 +565,7 @@ test('Старое демо. Первый участник становится 
   delete pending.host;
   const restored = restoreRoom(JSON.parse(JSON.stringify(pending)));
   assert.equal(state(restored).players[0].name, 'Дима');
-  assert.deepEqual(state(restored, token), { ...before, role: 'host' });
+  assert.deepEqual(state(restored, token), { ...before, role: 'host', voteSeconds: 45 });
   act(restored, token, { type: 'next', cardId });
   assert.equal(state(restored).phase, 'board');
 });

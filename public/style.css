@@ -137,6 +137,29 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
 .presets button{border:var(--edge);border-radius:12px;padding:10px 4px;font-size:15px;font-weight:700;line-height:1.28;text-wrap:balance;min-height:44px}
 .presets button[aria-pressed=true]{background:var(--sun);box-shadow:0 2px var(--ink)}
 .presets button[aria-pressed=false]:hover{background:var(--paper)}
+.timer-settings{white-space:nowrap;gap:6px;padding-inline:14px}
+.timer-settings span{font-weight:400}
+.timer-presets{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+#vote-settings input[name=seconds]{width:5em;text-align:center;font-weight:700}
+#vote-settings .line{flex-wrap:wrap;gap:10px}
+@media(max-width:1050px){
+  .hosting #session:has(.timer-settings) .host-label{display:none}
+  .hosting .timer-settings span{display:none}
+}
+@media(max-width:820px){
+  .hosting:has(.timer-settings) .brand span,.hosting:has(.timer-settings) .demo-tail{display:none}
+  .hosting #session:has(.timer-settings){gap:7px}
+  .hosting .timer-settings{padding-inline:10px}
+  .hosting .wifi{font-size:13px;max-width:75px}
+  .hosting .wifi .icon{display:none}
+}
+@media(max-width:380px){
+  .hosting .timer-settings{padding-inline:7px;gap:4px}
+  .timer-presets{gap:5px}
+  .timer-presets button{font-size:14px}
+  #vote-settings .line{gap:6px;font-size:15px}
+  #vote-settings input[name=seconds]{width:4em;padding:10px 6px}
+}
 .quick-start{padding:10px 0 clamp(22px,3.8vh,44px)}
 .quick-start h2{font-size:clamp(17px,1.4vw,22px);margin-bottom:16px}
 .quick-sets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,1.16vw,17px)}

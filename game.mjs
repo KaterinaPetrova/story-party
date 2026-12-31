@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { demoAnswers, demoNames } from './content.mjs';
 import { facts } from './facts.mjs';
 import { awards, recordRound } from './awards.mjs';
-import { classicYearQuestions, previousYearTopics, sameQuestion } from './public/ui.js';
+import { classicYearQuestions, previousYearTopics, sameQuestion, voteTimer } from './public/ui.js';
 
 export class GameError extends Error {
   constructor(message, status = 400) {
@@ -153,7 +153,7 @@ function visiblePhase(room, now = Date.now()) {
 
 const maxPlayers = 16;
 const betLimit = 3;
-const voteDuration = 60_000;
+const voteSeconds = room => room.voteSeconds ?? voteTimer.defaultSeconds;
 
 function checkAdmission(room) {
   check(room.phase === 'lobby', 'Игра уже началась. Новые участники пока не могут войти.', 409);
@@ -260,7 +260,7 @@ function pick(room, cardId) {
   }
   card.used = true;
   room.phase = 'vote';
-  room.round = { cardId, votes: {}, bets: [], voteEndsAt: Date.now() + voteDuration };
+  room.round = { cardId, votes: {}, bets: [], voteEndsAt: Date.now() + voteSeconds(room) * 1000 };
   if (room.demo) completeBotVotes(room, card);
 }
 
@@ -388,6 +388,14 @@ export function act(room, token, action) {
   const requireHost = () => check(host, 'Это может сделать только ведущий.', 403);
   const requirePlayer = () => check(player, 'Отвечать можно только с телефона игрока.', 403);
   switch (action.type) {
+    case 'setVoteSeconds':
+      requireHost();
+      check(room.phase !== 'finished', 'Игра уже закончилась.', 409);
+      check(Number.isInteger(action.seconds) && action.seconds >= 1 && action.seconds <= voteTimer.maxSeconds,
+        `Выберите от 1 до ${voteTimer.maxSeconds} секунд.`);
+      // The current card keeps the deadline all players already saw.
+      room.voteSeconds = action.seconds;
+      break;
     case 'answers': {
       requirePlayer();
       requirePhase(room, 'lobby');
@@ -580,6 +588,7 @@ export function state(room, token, joinUrl) {
     code: room.code, phase, questions: room.questions, storiesPerPlayer: room.storiesPerPlayer,
     finish,
     surprises: room.surprises, demo: room.demo, role,
+    ...(role === 'host' ? { voteSeconds: voteSeconds(room) } : {}),
     players: room.players.map((p, i) => {
       const info = publicPlayer(p, phase);
       if (phase === 'suspense') info.score = room.round.before[i];

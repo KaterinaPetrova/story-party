@@ -15,7 +15,7 @@ test('В демо гость сам выбирает имя и видит, уг�
   const voting = state(room, token);
   const html = stage(voting);
   assert.match(html, /role="timer"/);
-  assert.match(rules, /60 секунд/);
+  assert.match(rules, /45 секунд/);
   assert.equal((html.match(/data-do="demoVote"/g) ?? []).length, voting.players.length);
   assert.match(html, /Угадайте сами/);
   assert.match(html, /Раскрыть без догадки/);

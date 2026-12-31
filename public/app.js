@@ -1,4 +1,4 @@
-import { icon, esc, btn, submit, questions, yearQuestions, sameQuestion, library, groups, rules, plural, meetQuestions, presets, presetCards } from './ui.js'
+import { icon, esc, btn, submit, questions, yearQuestions, sameQuestion, library, groups, rules, plural, meetQuestions, presets, presetCards, voteTimer } from './ui.js'
 import { hasHostedRooms, loadHostedRooms, hostedRoomRow, matchPreset } from './history.js'
 import { board, stage, final } from './game.js'
 import { setupPhotoFields, validatePhotoFields } from './photos.js'
@@ -47,11 +47,11 @@ function icons() {
   document.querySelectorAll('[data-icon]').forEach(n => n.innerHTML=icon(n.dataset.icon))
   soundLabel()
 }
-function toast(msg) {
+function toast(msg,duration=5000) {
   clearTimeout(toastTimer)
   const target = modal.open ? $('#modal-error') : $('#toast')
   target.textContent = msg
-  toastTimer = setTimeout(()=>target.textContent='',5000)
+  toastTimer = setTimeout(()=>target.textContent='',duration)
 }
 function open(title,html) {
   modal.innerHTML = `<div class="spread"><h2 id="modal-heading">${title}</h2>${btn('close','','smallbtn round','close','aria-label="Закрыть"')}</div>
@@ -61,6 +61,25 @@ function open(title,html) {
 }
 function confirmAction(title,text,button,action,attrs='') {
   open(title,`<p>${text}</p><div class="line">${btn('close','Отмена')}${btn(action,button,'red','',attrs)}</div>`)
+}
+function voteSettings() {
+  const seconds=state.voteSeconds
+  const choices=[30,45,60,90].map(n=>btn('chooseSeconds',n+' с','smallbtn','',
+    `data-value="${n}" aria-pressed="${seconds===n}"`)).join('')
+  open('Время на голосование',`<form id="vote-settings" class="stack">
+    <p>Новое время будет действовать со следующей карточки в этой игре.</p>
+    <div class="presets timer-presets" role="group" aria-label="Быстрый выбор">${choices}</div>
+    <label class="line">Секунды
+      <input type="number" inputmode="numeric" name="seconds" min="1" max="${voteTimer.maxSeconds}" required value="${seconds}" aria-describedby="seconds-range">
+      <span class="muted" id="seconds-range">от 1 до ${voteTimer.maxSeconds}</span>
+    </label>
+    ${submit('Сохранить','yellow wide')}
+  </form>`)
+}
+function highlightSeconds(input) {
+  for(const button of input.form.querySelectorAll('[data-do=chooseSeconds]')) {
+    button.setAttribute('aria-pressed',input.valueAsNumber===Number(button.dataset.value))
+  }
 }
 function myRooms() {
   const saved = (localStorage.getItem(hostIndex)||'').split(',')
@@ -350,18 +369,19 @@ function apply(next) {
   const updated=phase!==prev?.phase || newAward
   // Другой игрок нажал кнопку. Обновляем счётчик, сохраняя фокус и
   // текущее касание на чужом телефоне до отправки его собственного голоса.
-  if (!updated && prev.wifi===next.wifi && phase==='vote' && prev.round.cardId===next.round.cardId &&
+  if (!updated && prev.wifi===next.wifi && prev.voteSeconds===next.voteSeconds && phase==='vote' && prev.round.cardId===next.round.cardId &&
       prev.me?.vote===next.me?.vote && next.round.voted<next.players.length) {
     $('.counter').innerHTML=icon('people')+'Голоса · '+next.round.voted+' из '+next.players.length
     updateVoteClock()
     return
   }
   if (prev && updated) {
-    if(modal.open) modal.close()
+    $('#toast').textContent=''
+    if(modal.open && (!$('#vote-settings') || phase==='finished')) modal.close()
     chime(phase==='reveal'?(next.round.surprise?[523,659,784,1047,784,1319]:[523,659,784]):phase==='finished'?[523,659,784,1047]:[659,784])
     window.scrollTo(0,0)
   }
-  if (updated || prev.wifi!==next.wifi) {
+  if (updated || prev.wifi!==next.wifi || prev.voteSeconds!==next.voteSeconds) {
     const photo=next.round && next.questions[next.round.q].type==='image'
     const title={lobby:'Подготовка',board:'Игровое поле',vote:photo?'Чьё фото?':'Кто это написал?',suspense:'Коллективное заблуждение',reveal:photo?'Автор фото':'Автор ответа',bonus:'Бонусный вопрос',finished:'Итоги игры'}
     document.title=title[phase]+' · Вот ты кто!'
@@ -371,6 +391,11 @@ function apply(next) {
     $('#session').innerHTML = screen ? '<span class="pill">Общий экран</span>' :
       admin ? `<span class="pill host-label">${icon('screen')} Ведущий</span>${next.demo?'<a href="/" class="link"><span>Выйти<span class="demo-tail"> из демо</span></span></a>':''}` :
       `<span class="identity">${esc(next.players.find(p=>p.id===next.me.id).name)}</span>`
+    if(next.role==='host' && phase!=='finished' && Number.isInteger(next.voteSeconds)) {
+      $('#session').insertAdjacentHTML('beforeend',btn('voteSettings',
+        `<span>Таймер</span>${next.voteSeconds} с`,'smallbtn timer-settings','time',
+        `aria-haspopup="dialog" aria-label="Таймер на следующие карточки, ${next.voteSeconds} с"`))
+    }
     if(admin && (next.wifi || next.wifi===false && phase!=='lobby' && phase!=='finished')) {
       $('#session').insertAdjacentHTML('beforeend', btn(next.wifi?'wifiOff':'wifiOn',
         next.wifi?'Закрыть доступ':'Открыть доступ по Wi-Fi','link wifi', 'devices'))
@@ -438,7 +463,7 @@ function updateVoteClock() {
   clearTimeout(voteTick)
   const left=voteLeft()
   if(gone || !Number.isFinite(left)) return
-  const seconds=Math.max(0,Math.min(60,Math.ceil(left/1000)))
+  const seconds=Math.max(0,Math.ceil(left/1000))
   const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
   for(const clock of document.querySelectorAll('.vote-clock')) {
     const digits=clock.querySelector('b')
@@ -512,6 +537,7 @@ function act(type,params={}) {
     lastSync=JSON.stringify(data)
     if(modal.open) modal.close()
     apply(data)
+    if(type==='setVoteSeconds') toast(`Таймер сохранён · ${data.voteSeconds} с`,2000)
     if(data.phase==='vote' || data.phase==='suspense' || data.phase==='finished') schedulePoll()
   })
 }
@@ -672,6 +698,7 @@ async function sendForm(form) {
   }
 }
 document.addEventListener('input',e=>{
+  if(e.target.form?.id==='vote-settings') return highlightSeconds(e.target)
   if(e.target.form?.id!=='answers') return
   $('#answer-error').textContent=''
   if(e.target.name==='name') $('#name-error').textContent=''
@@ -682,6 +709,7 @@ document.addEventListener('submit',e=>{
   e.preventDefault()
   const form=e.target
   const d=new FormData(form)
+  if(form.id==='vote-settings') act('setVoteSeconds',{seconds:Number(d.get('seconds'))})
   if(form.id==='answers') guard(()=>sendForm(form))
   if(form.id==='join') guard(async()=>{
     const c=d.get('code').toUpperCase()
@@ -741,6 +769,13 @@ document.addEventListener('click',e=>{
   const {do:action,id,value}=button.dataset
   const cardId=state?.round?.cardId
   switch(action) {
+    case 'voteSettings':voteSettings();break
+    case 'chooseSeconds': {
+      const input=button.form.elements.seconds
+      input.value=value
+      highlightSeconds(input)
+      break
+    }
     case 'sound':
       sound=!sound
       localStorage.setItem('year-stories/sound',sound?'1':'0')

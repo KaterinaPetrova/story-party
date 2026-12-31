@@ -55,7 +55,7 @@ async function start(t, publicUrl = '', wifiAddress = () => '127.0.0.1', dataDir
     assert.equal(response.status, status, data.error || path);
     if (data.round?.voteEndsAt) {
       const time = Number(response.headers.get('X-Server-Time'));
-      assert.ok(time > 0 && data.round.voteEndsAt - time <= 60_000);
+      assert.ok(time > 0 && data.round.voteEndsAt - time <= 300_000);
     }
     if (status !== 200) assert.ok(data.error);
     return data;
@@ -283,7 +283,65 @@ test('Демо на шесть тем. Бонус на первом ходу в�
   assert.equal((await action('next')).phase, 'board');
 });
 
-test('После перезапуска отсчёт продолжается, а по истечении 60 секунд сервер сам открывает автора и начисляет очки один раз', async t => {
+test('Только ведущий меняет таймер своей комнаты. Новое время применяется со следующей карточки и переживает перезапуск', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const dataDir = mkdtempSync(join(tmpdir(), 'year-stories-timer-'));
+  const before = await start(t, '', undefined, dataDir);
+  const host = await before.post('create', { ...settings, surprises: false });
+  const other = await before.post('create', settings);
+  const { code } = host;
+  const phones = [];
+  for (const name of ['Лена', 'Ира', 'Аня']) {
+    phones.push(await before.post('submit', submission(code, name, [name])));
+  }
+  const change = (who, seconds) => ({ ...who, type: 'setVoteSeconds', seconds });
+  assert.equal((await before.post('state', host)).voteSeconds, 45);
+  for (const viewer of [{ code }, phones[0]]) {
+    assert.ok(!Object.hasOwn(await before.post('state', viewer), 'voteSeconds'));
+    await before.post('action', change(viewer, 30), viewer.token ? 403 : 401);
+  }
+  for (const invalid of [0, -1, 301, 1.5, '60', null, true, undefined]) {
+    await before.post('action', change(host, invalid), 400);
+  }
+  assert.equal((await before.post('state', host)).voteSeconds, 45);
+  assert.equal((await before.post('action', change(host, 1))).voteSeconds, 1);
+  const board = await before.post('action', { ...host, type: 'start' });
+  const cardId = board.cards[0].id;
+  const first = await before.post('action', { ...host, type: 'pick', cardId });
+  assert.equal(first.round.voteEndsAt, now + 1000);
+  const author = board.players.find(p => p.name === first.round.answer);
+  const voter = phones.find((_, i) => board.players[i].id !== author.id);
+  await before.post('action', { ...voter, type: 'vote', cardId, choice: author.id, bet: true });
+  now += 500;
+  const changed = await before.post('action', change(host, 300));
+  assert.equal(changed.voteSeconds, 300);
+  assert.equal(changed.round.voteEndsAt, first.round.voteEndsAt);
+  assert.equal(changed.round.voted, 1);
+  await before.close();
+
+  const { post } = await start(t, '', undefined, dataDir);
+  assert.equal((await post('state', other)).voteSeconds, 45);
+  assert.equal((await post('state', host)).voteSeconds, 300);
+  assert.equal((await post('state', voter)).round.voteEndsAt, first.round.voteEndsAt);
+  now += 500;
+  const result = await post('state', voter);
+  assert.equal(result.phase, 'reveal');
+  assert.equal(result.players.find(p => p.id === result.me.id).score, 2);
+  const next = await post('action', { ...host, type: 'next', cardId });
+  const secondId = next.cards.find(c => !c.used).id;
+  const second = await post('action', { ...host, type: 'pick', cardId: secondId });
+  assert.equal(second.round.voteEndsAt, now + 300_000);
+  now += 299_999;
+  assert.equal((await post('state', { code })).phase, 'vote');
+  now++;
+  assert.equal((await post('state', host)).phase, 'reveal');
+  await post('action', { ...host, type: 'next', cardId: secondId });
+  await post('action', { ...host, type: 'finish' });
+  await post('action', change(host, 45), 409);
+});
+
+test('После перезапуска отсчёт продолжается, а по истечении 45 секунд сервер сам открывает автора и начисляет очки один раз', async t => {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
   const dataDir = mkdtempSync(join(tmpdir(), 'year-stories-vote-'));
@@ -297,7 +355,7 @@ test('После перезапуска отсчёт продолжается, �
   const board = await before.post('action', { ...host, type: 'start' });
   const cardId = board.cards[0].id;
   const pick = await before.post('action', { ...host, type: 'pick', cardId });
-  const deadline = now + 60_000;
+  const deadline = now + 45_000;
   assert.equal(pick.round.voteEndsAt, deadline);
   const author = board.players.find(p => p.name === pick.round.answer);
   const [voter, late] = phones.filter((_, i) => board.players[i].id !== author.id);
