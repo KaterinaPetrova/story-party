@@ -119,7 +119,7 @@ test('Полная партия с одновременным голосован
     assert.deepEqual(state(room, host), { ...shared, role: 'host' });
     assert.equal(shared.phase, 'vote');
     const author = tokens.findIndex(token => state(room, token).me.isAuthor);
-    assert.deepEqual(shared.round, { cardId, q, answer: `История ${author}.${q}`, voted: 0 });
+    assert.deepEqual(shared.round, { cardId, q, answer: `История ${author}.${q}`, voted: 0, voteEndsAt: room.round.voteEndsAt });
     for (const p of shared.players) assert.deepEqual(Object.keys(p).sort(), ['bonusScore', 'id', 'name', 'ready', 'score']);
     for (const c of shared.cards) assert.deepEqual(Object.keys(c).sort(), ['id', 'q', 'used']);
     const vote = { type: 'vote', cardId };

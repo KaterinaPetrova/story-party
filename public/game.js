@@ -109,7 +109,7 @@ function vote(s) {
   }
   return `<section class="center stack ballot">${choices}
     <div class="counter" role="status">${icon('people')}${s.demo?'Игроки уже проголосовали':waiting?'Голоса':'Все проголосовали'} · ${round.voted} из ${players.length}</div>
-    ${host(s)?waiting?btn('force','Не ждать остальных','link muted'):s.demo?btn('reveal','Раскрыть без догадки','link muted'):btn('reveal','Раскрыть автора','red','star'):!waiting?'<p class="muted">Ведущий сейчас откроет имя</p>':''}
+    ${host(s)?waiting?btn('force','Не ждать остальных','link muted'):s.demo?btn('reveal','Раскрыть без догадки','link muted'):btn('reveal','Раскрыть автора','red','star'):!waiting && !round.voteEndsAt?'<p class="muted">Ведущий сейчас откроет имя</p>':''}
   </section>`
 }
 function suspense(s) {
@@ -297,7 +297,10 @@ export function stage(s,guess) {
       <button class="link photo-retry" type="button" data-do="retryPhoto" hidden>Загрузить снимок ещё раз</button>`:
     `<h2 class="${r.answer.length>85?'long':''}">«${esc(r.answer)}»</h2>`
   const story=`<div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p>${content}</div>`
-  return `<div class="page stage${s.phase==='reveal'?' reveal-stage':''}${photo?' photo-stage':''}">${personalResult(s)}${demoResult(s,guess)}<div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
+  const clock=s.phase==='vote' && Number.isFinite(r.voteEndsAt)
+    ? `<span class="pill vote-clock" role="timer" aria-label="Осталось на голосование">${icon('time')}<b></b></span>` : ''
+  return `<div class="page stage${s.phase==='reveal'?' reveal-stage':''}${photo?' photo-stage':''}">${personalResult(s)}${demoResult(s,guess)}
+    <div class="spread${clock?' vote-heading':''}"><h1>${esc(q.title)}</h1><div class="round-meta"><span class="pill">${progress(s)} из ${s.cards.length}</span>${clock}</div></div>
     ${s.phase==='vote'?story+vote(s):reveal(s,story)}</div>`
 }
 const titles={

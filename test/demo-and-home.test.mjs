@@ -14,6 +14,8 @@ test('В демо гость сам выбирает имя и видит, уг�
   act(room, token, { type: 'pick', cardId });
   const voting = state(room, token);
   const html = stage(voting);
+  assert.match(html, /role="timer"/);
+  assert.match(rules, /30 секунд/);
   assert.equal((html.match(/data-do="demoVote"/g) ?? []).length, voting.players.length);
   assert.match(html, /Угадайте сами/);
   assert.match(html, /Раскрыть без догадки/);
@@ -23,6 +25,7 @@ test('В демо гость сам выбирает имя и видит, уг�
   now += 3100;
   const shown = state(room, token);
   assert.equal(shown.phase, 'reveal');
+  assert.doesNotMatch(stage(shown), /role="timer"/);
   const author = shown.round.authorId;
   const other = shown.players.find(p => p.id !== author).id;
   assert.match(stage(shown, author), /Вы угадали!/);

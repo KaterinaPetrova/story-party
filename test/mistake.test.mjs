@@ -31,6 +31,8 @@ test('Коллективное заблуждение. Три секунды д�
   vote(2, 1, true);   // A stake is still one vote.
   vote(3, 1);
   const before = state(room, host);
+  const { voteEndsAt, ...untimedRound } = before.round;
+  assert.equal(voteEndsAt, now + 30_000);
   assert.equal(before.round.mistake, undefined);
   assert.throws(() => act(room, tokens[1], { type: 'reveal', cardId }), { status: 403 });
   act(room, host, { type: 'reveal', cardId });
@@ -43,7 +45,7 @@ test('Коллективное заблуждение. Три секунды д�
   for (const token of [null, host, ...tokens]) {
     const view = state(restored, token);
     assert.equal(view.phase, 'suspense');
-    assert.deepEqual(view.round, { ...before.round, mistake, waitMs: 1 });
+    assert.deepEqual(view.round, { ...untimedRound, mistake, waitMs: 1 });
     assert.deepEqual(view.players, before.players);
   }
   for (const type of ['next', 'bonus', 'reveal']) {
@@ -69,6 +71,57 @@ test('Коллективное заблуждение. Три секунды д�
   act(reloaded, host, { type: 'bonus', cardId });
   assert.equal(state(reloaded).phase, 'bonus');
   assert.deepEqual(state(reloaded).players, shown.players);
+});
+
+test('После 30 секунд пауза отсчитывается от конца голосования, даже если телефоны спали', t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const { room, host, ids, tokens, cardId, vote } = setup(4);
+  vote(0, 1);
+  vote(2, 1, true);
+  vote(3, 1);
+  const original = JSON.stringify(room);
+  now += 29_999;
+  const before = state(room, host);
+  assert.equal(before.phase, 'vote');
+  assert.equal(before.round.authorId, undefined);
+  now += 1;
+  for (const token of [null, host, ...tokens]) {
+    const pending = state(room, token);
+    assert.equal(pending.phase, 'suspense');
+    assert.equal(pending.round.waitMs, 3000);
+    assert.equal(pending.round.voteEndsAt, undefined);
+    assert.equal(pending.round.authorId, undefined);
+    assert.deepEqual(pending.players, before.players);
+  }
+  now += 3000;
+  const shown = state(room);
+  assert.equal(shown.phase, 'reveal');
+  assert.equal(shown.round.authorId, ids[0]);
+  assert.deepEqual(shown.players.map(p => p.score), [0, 0, -1, 0]);
+  assert.deepEqual(state(restoreRoom(JSON.parse(original))), shown);
+  act(room, host, { type: 'bonus', cardId });
+  now += 60_000;
+  assert.equal(state(room).phase, 'bonus');
+  assert.equal(state(room).round.voteEndsAt, undefined);
+});
+
+test('Карточку из старой версии раскрывает ведущий, следующая уже с таймером', t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const { room, host, cardId } = setup(3);
+  delete room.round.voteEndsAt;
+  now += 60_000;
+  assert.equal(state(room).phase, 'vote');
+  act(room, host, { type: 'reveal', cardId, force: true });
+  act(room, host, { type: 'next', cardId });
+  act(room, host, { type: 'pick', cardId: room.cards.find(c => !c.used).id });
+  assert.equal(state(room).round.voteEndsAt, now + 30_000);
+  now += 30_000;
+  const shown = state(room);
+  assert.equal(shown.phase, 'reveal');
+  assert.equal(shown.round.voted, 0);
+  assert.deepEqual(shown.players.map(p => p.score), [0, 0, 0]);
 });
 
 test('Досрочное раскрытие. Учитываются только поданные голоса, опоздавшие не могут изменить итог', t => {

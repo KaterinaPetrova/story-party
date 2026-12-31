@@ -23,6 +23,7 @@ const assets = new Map([
 ]);
 
 function reply(res, status, value) {
+  if (value.round?.voteEndsAt) res.setHeader('X-Server-Time', String(Date.now()));
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cross-Origin-Resource-Policy': 'same-origin',
@@ -139,6 +140,7 @@ function openStore(dataDir, photoLimitBytes) {
   const select = db.prepare('SELECT payload FROM rooms WHERE code = ?');
   const insert = db.prepare('INSERT INTO rooms (code, payload) VALUES (?, ?)');
   const update = db.prepare('UPDATE rooms SET payload = ? WHERE code = ?');
+  const saveTimeout = db.prepare('UPDATE rooms SET payload = ? WHERE code = ? AND payload = ?');
   const addPhoto = db.prepare('INSERT INTO photos (room, player, question, jpeg) VALUES (?, ?, ?, ?)');
   const deletePhotos = db.prepare('DELETE FROM photos WHERE room = ? AND player = ?');
   const photoBytes = db.prepare('SELECT coalesce(sum(length(jpeg)), 0) AS total FROM photos');
@@ -156,9 +158,17 @@ function openStore(dataDir, photoLimitBytes) {
     const record = /^[A-Z]{5}$/.test(code) && select.get(code);
     if (!record) throw new GameError('Комната не найдена. Проверьте код.', 404);
     const room = restoreRoom(JSON.parse(record.payload));
-    if (path === '/api/form') return form(room);
     const joinUrl = base + '/room/' + code;
-    if (path === '/api/state') return state(room, body.token, joinUrl);
+    if (path === '/api/state' || path === '/api/form') {
+      const phase = room.phase;
+      const snapshot = path === '/api/form' ? form(room) : state(room, body.token, joinUrl);
+      // Another process may have accepted a vote or advanced the round
+      // during a rolling update. Never overwrite that newer snapshot.
+      if (phase !== room.phase && !saveTimeout.run(JSON.stringify(room), code, record.payload).changes) {
+        return execute(path, body, base);
+      }
+      return snapshot;
+    }
 
     let result;
     if (path === '/api/join') {

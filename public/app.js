@@ -17,6 +17,7 @@ const token = screen ? null : localStorage.getItem(admin?hostKey(code):key(code)
 let state, busy = false, revision = 0, toastTimer, submissionId
 let sound = localStorage.getItem('year-stories/sound') === '1', audio
 let timer, lastSync, demoTimer, demoPick, gone = false
+let voteTick, serverOffset = Date.now()-performance.now()
 const draftKey = 'year-stories/answers/' + code
 const hostIndex = 'year-stories/host-rooms'
 const isCode = c => /^[A-Z]{5}$/.test(c)
@@ -273,7 +274,12 @@ function joinForm() {
   modal.querySelector('[name=code]').focus()
 }
 async function request(path,data) {
+  const started=performance.now()
   const response = await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(path==='submit'?60000:10000)})
+  // Anchor the shared deadline to a monotonic clock, even on a phone with
+  // an incorrect date. The server alone decides which votes arrived in time.
+  const serverTime=Number(response.headers.get('X-Server-Time'))
+  if(serverTime) serverOffset=serverTime-(started+performance.now())/2
   if(response.status===413) throw Object.assign(new Error('Анкета слишком большая. Попробуйте выбрать снимок поменьше.'),{status:413})
   if(!response.headers.get('content-type')?.includes('application/json')) throw new Error('Сервер временно недоступен. Попробуйте ещё раз.')
   const result = await response.json()
@@ -347,6 +353,7 @@ function apply(next) {
   if (!updated && prev.wifi===next.wifi && phase==='vote' && prev.round.cardId===next.round.cardId &&
       prev.me?.vote===next.me?.vote && next.round.voted<next.players.length) {
     $('.counter').innerHTML=icon('people')+'Голоса · '+next.round.voted+' из '+next.players.length
+    updateVoteClock()
     return
   }
   if (prev && updated) {
@@ -395,6 +402,7 @@ function apply(next) {
       if(localStorage.getItem(last)===code) localStorage.removeItem(last)
     }
   }
+  updateVoteClock()
   clearTimeout(demoTimer)
   if(admin && next.demo && phase==='bonus' && !Object.hasOwn(next.round.quiz,'guess')){
     const cardId=next.round.cardId
@@ -422,6 +430,24 @@ function celebrate() {
   document.body.append(burst)
   setTimeout(()=>burst.remove(),2200)
 }
+function voteLeft() {
+  return state?.phase==='vote' && Number.isFinite(state.round.voteEndsAt)
+    ? state.round.voteEndsAt-serverOffset-performance.now() : Infinity
+}
+function updateVoteClock() {
+  clearTimeout(voteTick)
+  const left=voteLeft()
+  if(gone || !Number.isFinite(left)) return
+  const seconds=Math.max(0,Math.min(30,Math.ceil(left/1000)))
+  const time='0:'+String(seconds).padStart(2,'0')
+  for(const clock of document.querySelectorAll('.vote-clock')) {
+    const digits=clock.querySelector('b')
+    if(digits.textContent!==time) digits.textContent=time
+    clock.classList.toggle('urgent',seconds<=5)
+  }
+  $('.ballot').inert=seconds===0
+  if(seconds>0) voteTick=setTimeout(updateVoteClock,left-(seconds-1)*1000+5)
+}
 async function poll() {
   clearTimeout(timer)
   if (gone) return
@@ -438,11 +464,12 @@ async function poll() {
       }
       apply(data)
       lastSync=serial
-    }
+    } else if(data.phase==='vote') updateVoteClock()
   } catch(e) {
     if(current!==revision) return
     if(e.status===401 || e.status===404) {
       gone=true
+      clearTimeout(voteTick)
       $('#network').hidden=true
       if(!screen) {
         localStorage.removeItem(admin?hostKey(code):key(code))
@@ -466,16 +493,26 @@ function schedulePoll() {
   // polling cycle. Request the answer at the same server deadline.
   const delay=state?.phase==='suspense'?state.round.waitMs+25:
     done?10000:document.hidden?15000:state?.phase==='lobby'?1900:1100
-  timer=setTimeout(poll,delay)
+  const left=voteLeft()
+  timer=setTimeout(poll,left>0?Math.min(delay,left+50):delay)
 }
 function act(type,params={}) {
   return guard(async()=>{
     const response = request('action',{code,token,type,...params})
-    const data = type==='pick' ? await showPick(params.cardId,response) : await response
+    let data
+    try {
+      data=type==='pick' ? await showPick(params.cardId,response) : await response
+    } catch(e) {
+      if(e.status!==409 || state?.phase!=='vote') throw e
+      // The deadline or a manual reveal may have just overtaken this tap.
+      demoPick=undefined
+      data=await request('state',{code,token})
+      if(data.phase==='vote' && data.round.cardId===params.cardId) throw e
+    }
     lastSync=JSON.stringify(data)
     if(modal.open) modal.close()
     apply(data)
-    if(data.phase==='suspense' || data.phase==='finished') schedulePoll()
+    if(data.phase==='vote' || data.phase==='suspense' || data.phase==='finished') schedulePoll()
   })
 }
 function setWifi(enabled) {
@@ -718,6 +755,7 @@ document.addEventListener('click',e=>{
     case 'close':modal.close();break
     case 'enlargePhoto':
       open('Фотография',`<button type="button" class="photo-viewer" data-do="close" aria-label="Закрыть фотографию"><img src="${esc(button.querySelector('img').src)}" alt="Фотография участника крупным планом"></button>`)
+      if($('.vote-clock')) $('#modal-heading').after($('.vote-clock').cloneNode(true))
       break
     case 'retryPhoto': {
       const photo=button.previousElementSibling

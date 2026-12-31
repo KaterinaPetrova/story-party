@@ -53,6 +53,10 @@ async function start(t, publicUrl = '', wifiAddress = () => '127.0.0.1', dataDir
     });
     const data = await response.json();
     assert.equal(response.status, status, data.error || path);
+    if (data.round?.voteEndsAt) {
+      const time = Number(response.headers.get('X-Server-Time'));
+      assert.ok(time > 0 && data.round.voteEndsAt - time <= 30_000);
+    }
     if (status !== 200) assert.ok(data.error);
     return data;
   };
@@ -277,6 +281,60 @@ test('Демо на шесть тем. Бонус на первом ходу в�
   assert.match(result.round.quiz.source, /^https?:\/\//);
   assert.deepEqual(result.players, reveal.players);
   assert.equal((await action('next')).phase, 'board');
+});
+
+test('После перезапуска отсчёт продолжается, а по истечении 30 секунд сервер сам открывает автора и начисляет очки один раз', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const dataDir = mkdtempSync(join(tmpdir(), 'year-stories-vote-'));
+  const before = await start(t, '', undefined, dataDir);
+  const host = await before.post('create', { ...settings, surprises: false });
+  const { code } = host;
+  const phones = [];
+  for (const name of ['Лена', 'Ира', 'Аня']) {
+    phones.push(await before.post('submit', submission(code, name, [name])));
+  }
+  const board = await before.post('action', { ...host, type: 'start' });
+  const cardId = board.cards[0].id;
+  const pick = await before.post('action', { ...host, type: 'pick', cardId });
+  const deadline = now + 30_000;
+  assert.equal(pick.round.voteEndsAt, deadline);
+  const author = board.players.find(p => p.name === pick.round.answer);
+  const [voter, late] = phones.filter((_, i) => board.players[i].id !== author.id);
+  await before.close();
+
+  now = deadline - 1;
+  const { post, close } = await start(t, '', undefined, dataDir);
+  for (const viewer of [{ code }, host, voter]) {
+    const snapshot = await post('state', viewer);
+    assert.equal(snapshot.phase, 'vote');
+    assert.equal(snapshot.round.voteEndsAt, deadline);
+    assert.equal(snapshot.round.authorId, undefined);
+  }
+  const vote = { type: 'vote', cardId, choice: author.id, bet: true };
+  const accepted = await post('action', { ...voter, ...vote });
+  assert.equal(accepted.round.voteEndsAt, deadline);
+
+  now = deadline;
+  await post('action', { ...late, ...vote }, 409);
+  const results = await Promise.all([{ code }, host, voter, late].map(viewer => post('state', viewer)));
+  await post('action', { ...late, ...vote }, 409);
+  for (const result of results) {
+    assert.equal(result.phase, 'reveal');
+    assert.equal(result.round.authorId, author.id);
+    assert.equal(result.round.voted, 1);
+    assert.deepEqual(result.players, results[0].players);
+  }
+  const scores = results[0].players.map(p => [p.score, p.betsUsed]);
+  assert.deepEqual(scores, board.players.map(p => p.id === accepted.me.id ? [2, 1] : [0, 0]));
+  await close();
+
+  const db = new DatabaseSync(join(dataDir, 'rooms.sqlite'), { readOnly: true });
+  const { payload } = db.prepare('SELECT payload FROM rooms WHERE code = ?').get(code);
+  db.close();
+  const saved = JSON.parse(payload);
+  assert.equal(saved.phase, 'reveal');
+  assert.deepEqual(saved.players.map(p => [p.score, p.betsUsed ?? 0]), scores);
 });
 
 test('Анкеты на 1, 4 и 10 тем. Один запрос создаёт одного готового игрока. Повтор безопасен', async t => {

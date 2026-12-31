@@ -153,6 +153,7 @@ function visiblePhase(room, now = Date.now()) {
 
 const maxPlayers = 16;
 const betLimit = 3;
+const voteDuration = 30_000;
 
 function checkAdmission(room) {
   check(room.phase === 'lobby', 'Игра уже началась. Новые участники пока не могут войти.', 409);
@@ -166,8 +167,10 @@ export function joinRoom(room, { name }) {
 }
 
 export function form(room) {
+  const now = Date.now();
+  expireVote(room, now);
   const { code, questions, storiesPerPlayer } = room;
-  return { code, questions, storiesPerPlayer, phase: visiblePhase(room), full: room.players.length >= maxPlayers };
+  return { code, questions, storiesPerPlayer, phase: visiblePhase(room, now), full: room.players.length >= maxPlayers };
 }
 
 export function submitForm(room, { name, answers, submissionId }, collectPhoto) {
@@ -257,7 +260,7 @@ function pick(room, cardId) {
   }
   card.used = true;
   room.phase = 'vote';
-  room.round = { cardId, votes: {}, bets: [] };
+  room.round = { cardId, votes: {}, bets: [], voteEndsAt: Date.now() + voteDuration };
   if (room.demo) completeBotVotes(room, card);
 }
 
@@ -313,7 +316,17 @@ function ballotResult(round, playerId, authorId) {
   return { playerId, choice, bet, points };
 }
 
-function reveal(room, action) {
+// Resolve on the first read or action after the deadline, even if every
+// browser was asleep. Older cards without a deadline stay under host control.
+function expireVote(room, now) {
+  if (room.phase !== 'vote') return;
+  const { cardId, voteEndsAt } = room.round;
+  if (Number.isFinite(voteEndsAt) && now >= voteEndsAt) {
+    reveal(room, { cardId, force: true }, voteEndsAt);
+  }
+}
+
+function reveal(room, action, at = Date.now()) {
   const card = activeCard(room, action.cardId);
   const { votes } = room.round;
   check(action.force === true || Object.keys(votes).length === room.players.length,
@@ -322,7 +335,7 @@ function reveal(room, action) {
   if (mistake) {
     room.round.mistake = mistake;
     room.round.before = room.players.map(p => p.score);
-    room.round.revealAt = Date.now() + 3000;
+    room.round.revealAt = at + 3000;
   }
   for (const p of room.players) {
     // recordRound keeps prediction accuracy for the reveal and the oracle award only.
@@ -367,6 +380,10 @@ function openBonus(room, cardId) {
 export function act(room, token, action) {
   const { player, role } = identify(room, token);
   check(role !== 'screen', 'Войдите в комнату.', 401);
+  expireVote(room, Date.now());
+  if (action.type === 'vote' && room.round?.cardId === action.cardId && room.phase !== 'vote') {
+    throw new GameError('Голосование уже закончилось.', 409);
+  }
   const host = role === 'host';
   const requireHost = () => check(host, 'Это может сделать только ведущий.', 403);
   const requirePlayer = () => check(player, 'Отвечать можно только с телефона игрока.', 403);
@@ -494,6 +511,7 @@ function publicPlayer({ id, name, ready, score, bonusScore = 0, predictionScore 
 export function state(room, token, joinUrl) {
   const { role, player } = identify(room, token);
   const now = Date.now();
+  expireVote(room, now);
   const phase = visiblePhase(room, now);
   const me = player ? { id: player.id } : null;
   if (me && room.phase !== 'lobby') me.betsLeft = betLimit - (player.betsUsed ?? 0);
@@ -505,6 +523,7 @@ export function state(room, token, joinUrl) {
     const author = room.players.find(p => p.id === authorId);
     const answer = room.questions[q].type === 'image' ? '' : author.answers[q];
     round = { cardId, q, answer, voted: Object.keys(votes).length };
+    if (phase === 'vote' && room.round.voteEndsAt != null) round.voteEndsAt = room.round.voteEndsAt;
     if (me) {
       me.isAuthor = me.id === authorId;
       if (Object.hasOwn(votes, me.id)) me.vote = votes[me.id];

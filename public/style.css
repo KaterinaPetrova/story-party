@@ -341,6 +341,18 @@ input[name=code]{text-transform:uppercase;letter-spacing:.1em;font-size:22px}
 .standings .person{font-weight:700}
 .standings h3{display:flex;align-items:center;gap:9px}
 .stage{max-width:910px}
+.round-meta{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.vote-heading{position:sticky;top:0;z-index:2;background:var(--paper);padding-block:6px}
+.vote-heading h1{min-width:0}
+.pill.vote-clock{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);background:#a7ead1;font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums;padding:7px 13px}
+.vote-clock b{min-width:4ch;text-align:center}
+.vote-clock.urgent{background:var(--sun)}
+@media(max-width:580px){
+  .stage>.vote-heading{gap:8px;margin-bottom:12px}
+  .vote-heading .round-meta{margin-left:auto}
+  .pill.vote-clock{font-size:17px;padding:6px 10px}
+  .stage:has(.vote-heading) button{scroll-margin-top:110px}
+}
 .story{text-align:center;background:var(--tint);display:flex;flex-direction:column;align-items:center;gap:20px;padding:clamp(25px,4.2vw,62px) 5%}
 .story p{font-size:clamp(17px,1.55vw,24px)}
 .story h2{font-size:clamp(23px,2.55vw,39px);line-height:1.25;text-wrap:balance;max-width:100%}
