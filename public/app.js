@@ -120,7 +120,7 @@ function setup(initial='meet',source=null) {
         </label>
       </details>
       <label class="line"><input type="checkbox" name="surprises" checked>Спрятать бонусные вопросы на поле</label>
-      <p class="muted joinhint">В подборке необычные новости 2026 года. Отвечает только тот, чей ход. За верный ответ игрок получает ещё одно очко.</p>
+      <p class="muted joinhint">В подборке 40 необычных новостей 2026 года. За партию они не повторяются. Отвечает тот, чей ход. За верный ответ ещё +1.</p>
       ${submit('Создать анкету для игры')}
     </form>`)
   const drafts = Object.fromEntries(sets.map(set=>[set.id,{topics:set.topics,surprises:Boolean(set.bonus)}]))

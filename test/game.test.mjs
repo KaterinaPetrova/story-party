@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createRoom, form, joinRoom, restoreRoom, state } from '../game.mjs';
-import { facts } from '../facts.mjs';
+import { facts, previousFacts } from '../facts.mjs';
 
 const questions = Array.from({ length: 10 }, (_, q) => ({
   title: 'Тема ' + q, prompt: 'Вопрос ' + q,
@@ -381,13 +381,42 @@ test('Свободный выбор тем и финал с равным чис�
 });
 
 test('У каждого бонуса три разных варианта, один ответ, пояснение и источник', () => {
-  assert.ok(facts.length >= 8);
-  assert.equal(new Set(facts.map(f => f.question)).size, facts.length);
+  const all = [...facts, ...previousFacts];
+  assert.equal(new Set(all.map(f => f.question)).size, all.length);
   for (const fact of facts) {
+    assert.equal(fact.options.length, 3);
     assert.equal(new Set(fact.options).size, 3);
     assert.ok([0,1,2].includes(fact.correct));
     assert.ok(fact.detail && fact.outlet && fact.options[fact.correct]);
     assert.equal(new URL(fact.source).protocol, 'https:');
+  }
+});
+
+test('На самом большом поле все 32 бонуса берутся из новой подборки без повторов', () => {
+  const { room } = setup(16, 10, 10);
+  const questions = room.cards.filter(c => c.surprise).map(c => c.surprise.question);
+  assert.equal(questions.length, 32);
+  assert.equal(new Set(questions).size, 32);
+  assert.ok(questions.every(q => facts.some(f => f.question === q)));
+});
+
+test('Бонусы обеих подборок переживают перезапуск, не выдают ответ и приносят +1', () => {
+  for (const fact of [...previousFacts, ...facts]) {
+    const { room, host, tokens } = setup(3, 1, 1);
+    const card = room.cards.find(c => c.surprise);
+    card.surprise = fact;
+    const cardId = card.id;
+    act(room, host, { type: 'pick', cardId });
+    act(room, host, { type: 'reveal', cardId, force: true });
+    const saved = restoreRoom(JSON.parse(JSON.stringify(room)));
+    act(saved, host, { type: 'bonus', cardId });
+    const hidden = { question: fact.question, options: fact.options };
+    for (const viewer of [null, host, ...tokens]) {
+      assert.deepEqual(state(saved, viewer).round.quiz, hidden);
+    }
+    act(saved, tokens[0], { type: 'guess', cardId, choice: fact.correct });
+    assert.deepEqual(state(saved).round.quiz, { ...fact, guess: fact.correct });
+    assert.equal(state(saved).players[0].bonusScore, 1);
   }
 });
 
