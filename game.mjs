@@ -91,7 +91,7 @@ export function createRoom(code, { questions, surprises = true, demo = false, st
   check(!demo || !questions.some(q => q?.type === 'image'), 'Фото доступны только в обычной игре.');
   if (storiesPerPlayer === undefined || demo) storiesPerPlayer = questions.length;
   check(Number.isInteger(storiesPerPlayer) && storiesPerPlayer > 0 && storiesPerPlayer <= questions.length,
-    'Для каждого игрока выберите от одной истории до числа тем.');
+    `Число ответов от каждого игрока должно быть от 1 до ${questions.length}.`);
   const token = randomBytes(24).toString('base64url');
   const room = {
     code,
@@ -455,7 +455,7 @@ export function act(room, token, action) {
       requireHost();
       requirePhase(room, 'board');
       const { target, remaining } = counts(room);
-      check(remaining && !room.closing, 'Дополнительные истории уже не нужны.', 409);
+      check(remaining && !room.closing, 'Дополнительные карточки уже не нужны.', 409);
       room.closing = target;
       break;
     }

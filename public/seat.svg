@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" fill="none" stroke="#1b2134" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+ <title>Кот пододвинул свободный стул</title>
+ <defs>
+  <filter id="ink" x="-4%" y="-6%" width="108%" height="112%">
+   <feTurbulence type="fractalNoise" baseFrequency=".066 .047" numOctaves="3" seed="12" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="2.1" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+ </defs>
+ <g filter="url(#ink)">
+  <path d="M56 268q64-9 108 2m99 15q43-6 93-4" stroke-width="4"/>
+  <!-- Повернулся навстречу гостю. -->
+  <path fill="#fffdf3" d="M80 198Q52 157 76 129Q38 99 66 64L58 17Q58 8 68 13L106 39Q127 32 148 41L185 21Q194 17 191 29L184 72Q208 112 172 134Q226 130 263 94L262 151Q207 179 178 172L178 210Z"/>
+  <path fill="#1b2134" d="M77 129Q40 96 66 64L58 17Q58 8 68 13L106 39Q125 33 137 38Q95 52 95 89Q92 121 77 129Z"/>
+  <path d="M75 48l-4-17 18 11" stroke="#fff8e9" stroke-width="3.5"/>
+  <path d="M166 48l14-10-3 15m-75 50 18-3m50 3 49-9m-45 16 37 6" stroke-width="3.7"/>
+  <path d="M105 102l-63-7m63 15-63 7" stroke-width="4" stroke="#fffdf3"/>
+  <path d="M55 96l-28-3m35 22-34 5" stroke-width="4"/>
+  <path d="M112 87q10-15 24-7m17-1q12-8 22 3" stroke-width="5.5"/>
+  <path d="M121 83q7 13 10-4m31-2q3 13 8 2m-30 13 12-1-6 7Z" fill="#1b2134"/>
+  <path d="M146 98q-1 12-12 11m12-11q4 13 16 4" stroke-width="3.7"/>
+  <path d="M73 144q32 10 27 47l-34 2Z" fill="#1b2134"/>
+  <!-- Подготовленное место с кружкой. -->
+  <path d="M217 198l-5 72h13l9-65m83-3 2 80h14l2-92m-56-9 1 74h13l3-80" fill="#83dfbd"/>
+  <path d="M245 190L228 94Q225 70 245 65Q303 48 349 55Q377 56 368 89L344 190L326 197L343 107L254 112L261 188Z" fill="#83dfbd"/>
+  <path d="M261 110l12 74 13 2-5-80m30 0-5 85 12-5 9-82" fill="#83dfbd"/>
+  <path d="M250 174L336 164Q367 165 351 195L320 220L201 222Q179 217 191 202Z" fill="#51bf9c"/>
+  <path d="M248 167L341 158Q366 158 355 176L319 207L195 211Q178 209 193 196Z" fill="#9ae7c7"/>
+  <path d="M242 135Q269 126 263 102Q260 84 235 85C196 88 199 126 219 117" fill="#fffdf3"/>
+  <path d="M223 92q-2 17 10 20m4-23q-1 12 9 17" stroke-width="3.6"/>
+  <path d="M31 180L30 244L45 249L54 191M140 183l10 79 15-3 1-81" fill="#ffcb36"/>
+  <path d="M13 176q8-30 112-23 96 5 88 31-4 23-98 27Q6 207 13 176Z" fill="#ffce40"/>
+  <path d="M106 173l34-14 40 14-35 15Z" fill="#fffdf3"/>
+  <path d="M127 173l16 5m-6-10 14 5" stroke-width="3"/>
+  <path d="M50 131q-36-16-30 11 2 20 33 12" stroke-width="16"/>
+  <path d="M50 131q-36-16-30 11 2 20 33 12" stroke="#ff6347" stroke-width="7"/>
+  <path d="M42 117Q59 107 102 117Q111 121 103 141L97 174Q70 184 49 176Z" fill="#ff6347"/>
+  <path d="M47 120q23 10 54 1" stroke-width="4"/>
+  <path d="M74 144C60 130 52 149 74 164C99 144 81 134 74 144Z" fill="#fff8e9" stroke="none"/>
+ </g>
+</svg>

@@ -16,7 +16,7 @@ const assets = new Map([
   ['/style.css', 'text/css; charset=utf-8'],
   ['/photos.css', 'text/css; charset=utf-8'],
   ...['app', 'game', 'history', 'medals', 'preparation', 'photos', 'qr', 'ui'].map(name => ['/' + name + '.js', 'text/javascript; charset=utf-8']),
-  ...['logo', 'friends'].map(name => ['/' + name + '.svg', 'image/svg+xml']),
+  ...['logo', 'friends', 'listen', 'seat', 'peek', 'evening'].map(name => ['/' + name + '.svg', 'image/svg+xml']),
   ['/preview.png', 'image/png'],
   ...['GolosText-Regular', 'GolosText-Bold', 'Unbounded-ExtraBold'].map(name => ['/fonts/' + name + '.ttf', 'font/ttf']),
   ...['GolosText', 'Unbounded'].map(name => ['/fonts/LICENSE-' + name + '.txt', 'text/plain; charset=utf-8']),

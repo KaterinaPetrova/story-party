@@ -69,7 +69,7 @@ export function hostedRoomRow(room) {
   const set=matchPreset(questions)
   const title=set?.title || questions[0]?.title || 'Игра'
   const n=questions.length
-  const status=unavailable?'Не удалось обновить':finished?'Завершена':phase==='lobby'?'Сбор историй':'Идёт игра'
+  const status=unavailable?'Не удалось обновить':finished?'Завершена':phase==='lobby'?'Сбор ответов':'Идёт игра'
   const action=finished?'Итоги':phase==='lobby'?'Анкета':unavailable?'Открыть':'Продолжить'
   return `<article class="saved-game">
     <div class="spread"><b>${esc(title)}</b><span class="game-code">${esc(code)}</span></div>

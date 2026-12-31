@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 490" fill="none" stroke="#1b2134" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+ <title>Вечер затянулся. Рыжий уснул, а друзья продолжают разговор</title>
+ <defs>
+  <filter id="ink" x="-4%" y="-6%" width="108%" height="112%">
+   <feTurbulence type="fractalNoise" baseFrequency=".066 .047" numOctaves="3" seed="12" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="2.85" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <pattern id="dabs" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">
+   <circle cx="3" cy="5" r="1.45" fill="#192136"/><circle cx="9.5" cy="11.5" r="1.45" fill="#192136"/>
+  </pattern>
+ </defs>
+ <g filter="url(#ink)">
+  <!-- Подруга слушает и даёт поспать на своём плече. -->
+  <path fill="#1b2134" d="M156 358Q155 233 214 185Q179 140 198 89L203 23Q204 11 217 24L278 71Q304 66 337 75L396 34Q407 27 405 44L396 136Q399 177 357 203Q414 228 414 355Z"/>
+  <g transform="rotate(6 307 145)">
+   <path d="M260 118Q276 97 291 115M335 115Q354 100 366 113" stroke="#fff8e9" stroke-width="8"/>
+   <path d="M304 133Q316 130 325 133L315 142Z" stroke="#fff8e9" fill="#fff8e9" stroke-width="3"/>
+   <path d="M314 143q-4 17-17 13m17-13q5 21 24 7" stroke="#fff8e9" stroke-width="5"/>
+   <path d="M211 149l48 7m-39 17 41-9m89-20 37-9m-35 17 34 8" stroke="#fff8e9" stroke-width="4"/>
+  </g>
+  <path d="M218 63l-1-18 25 25m132 2 17-14-4 26" stroke="#fff8e9" stroke-width="4"/>
+  <!-- Белый рассказывает что-то вполголоса. -->
+  <path d="M422 354Q384 312 438 242Q365 208 394 140L378 70Q377 60 388 64L456 96Q486 82 531 98L593 60Q606 51 606 68L602 154Q640 212 576 254Q640 266 648 370Z" fill="#fffdf3"/>
+  <path d="M484 90Q513 90 531 98L593 60Q606 51 606 68L602 154Q640 212 576 254Q547 263 537 229Q529 202 538 178Q553 121 484 90Z" fill="#1b2134"/>
+  <path d="M401 112l-7-28 25 15" stroke-width="4"/>
+  <path d="M563 101l28-20-4 31" stroke="#fff8e9" stroke-width="4"/>
+  <path d="M620 358Q644 308 598 289Q556 290 561 349Z" fill="#1b2134"/>
+  <g transform="rotate(-12 471 173)">
+   <path d="M397 180l-41-14m42 24-45 6m151-7 29-8m-31 16 30 3" stroke-width="4.3"/>
+   <path d="M534 181l72-10m-72 30 75 13" stroke="#fff8e9" stroke-width="4.6"/>
+   <path d="M612 170l28-4m-30 49 32 6" stroke-width="4"/>
+   <path d="M403 143q16-10 34 0m35 7q21-12 38 1" stroke-width="6.5"/>
+   <path fill="#1b2134" d="M408 142q3 24 12-2m59 9q6 23 14-2"/>
+   <path fill="#1b2134" d="M439 168l17-1-9 10Zm-14 17q16 5 22-7 2 14 25 15-32 48-47-8Z" stroke-width="4"/>
+   <path fill="#ff6347" stroke="none" d="M436 202q11-10 21 0-10 13-21 0"/>
+  </g>
+  <path d="M458 306Q430 282 432 237C435 202 398 191 381 217Q361 245 392 296Q398 312 429 339" fill="#fffdf3"/>
+  <path d="M381 240q3-14 15-15m-7 23q4-10 17-15m-4 21q3-7 13-11" stroke-width="4.6"/>
+  <!-- Рыжий свернулся клубком. -->
+  <path fill="#ff6347" d="M48 376Q24 325 56 279Q65 263 105 251C71 195 117 168 160 148L186 97Q191 84 201 104L226 161Q256 169 274 192L331 188Q347 188 336 203L303 251Q313 332 236 342Q189 363 167 330L145 370Z"/>
+  <path d="M112 251Q122 286 164 299M177 144l15-26 7 28m102 64 18-6-12 20" stroke-width="4.5"/>
+  <g fill="#1b2134" stroke="none">
+   <path d="M211 157q-12 21-4 55l27-48zm29 12q-19 28-14 51l35-39zm-138 34q11 21 51 21l-40-38zm-6 31q22 15 50 9l-50-25zm191 73q-7-24-34-37l24 49zm-33 25q2-29-21-46l4 55Z"/>
+   <path d="M57 283q36 28 53 24l-36-39ZM40 313q27 21 47 17l-39-35Z"/>
+  </g>
+  <g transform="rotate(29 198 254)">
+   <path d="M141 241q12 18 34 0m42 0q20 16 33-3" stroke-width="7"/>
+   <path d="M187 255l18-1-9 9Z" fill="#1b2134" stroke-width="4"/>
+   <path d="M196 263q0 12-11 13m11-12q4 12 16 9" stroke-width="4.5"/>
+   <path d="M146 263l-49-9m49 18-47 8m145-18 54-3m-54 11 48 15" stroke-width="4.3"/>
+  </g>
+  <path fill="#ffce40" d="M28 369Q108 320 350 321Q578 317 675 376Q705 420 587 445Q349 510 89 434Q-4 408 28 369Z"/>
+  <path d="M118 432Q362 481 593 432Q331 498 118 432" fill="url(#dabs)" stroke="none" opacity=".6"/>
+  <path fill="#ff6347" d="M79 311Q38 357 96 365C152 375 196 327 147 310L130 309"/>
+  <path d="M120 364q-7-18 13-25m6 18q-6-10 9-19" stroke-width="4"/>
+  <path d="M151 334Q161 312 193 318Q224 322 224 347C227 379 154 373 145 357" fill="#ff6347"/>
+  <path d="M200 341q9 8 4 22m-21-18q7 7 3 22" stroke-width="4"/>
+  <!-- Три пустые кружки, след от чая и раскрытые ответы. -->
+  <ellipse cx="432" cy="391" rx="50" ry="15" stroke="#ea9833" stroke-width="5" stroke-dasharray="75 11 48 5"/>
+  <g transform="rotate(8 298 414)">
+   <path d="M222 408l117-20 69 37-105 23Z" fill="#ff6347"/>
+   <path d="M216 374l101-7 54 48-112 12Z" fill="#fffdf3"/>
+   <path d="M242 386l65-5m-51 18 66-6m-54 17 29-3" stroke-width="4"/>
+  </g>
+  <path d="M371 366l46-32 92 19-46 36Z" fill="#fffdf3"/>
+  <path d="M418 344l53 13m-67-2 51 13m-60-6 28 8" stroke-width="4"/>
+  <g transform="translate(106 367) rotate(-6)">
+   <path d="M12 16Q-24 3-15 33Q-9 51 22 38" stroke-width="17"/>
+   <path d="M12 16Q-24 3-15 33Q-9 51 22 38" stroke-width="7" stroke="#fffdf3"/>
+   <path d="M6 4Q45-9 98 6L84 59Q63 69 21 60Z" fill="#fffdf3"/>
+   <path d="M7 5q41 22 91 2" stroke-width="5"/>
+   <path d="M14 30q13-9 24 1t24 1 28-2m-71 17q10-9 22 1t21 1 24-1" stroke="#ff6347" stroke-width="8"/>
+  </g>
+  <path d="M329 277Q392 244 391 289Q388 315 335 313" stroke-width="19"/>
+  <path d="M329 277Q392 244 391 289Q388 315 335 313" stroke-width="8" stroke="#ccb3ff"/>
+  <path d="M253 275Q260 258 366 263Q366 304 344 327Q314 343 276 333Q257 315 253 275Z" fill="#ccb3ff"/>
+  <path d="M255 274q63 24 108-10" stroke-width="4.7"/>
+  <path d="M586 338Q655 298 644 357Q632 388 594 376" stroke-width="22"/>
+  <path d="M586 338Q655 298 644 357Q632 388 594 376" stroke-width="10" stroke="#ff6347"/>
+  <path d="M507 312Q531 304 603 316L598 349Q583 378 595 408Q550 427 513 406Q516 386 507 359Q497 331 507 312Z" fill="#ff6347"/>
+  <path d="M507 314Q537 338 602 318" stroke-width="4.7"/>
+  <path d="M551 357C528 331 513 364 554 392C597 355 568 332 551 357Z" fill="#fff8e9" stroke="none"/>
+ </g>
+</svg>

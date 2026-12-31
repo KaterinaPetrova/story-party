@@ -51,7 +51,7 @@ export function roster(s) {
   const start=people.length>=3&&ready===people.length
   const host=s.role==='host'
   return `<div class="spread"><h3>Участники</h3><span class="muted" role="status">${ready} ${plural(ready,'анкета','анкеты','анкет')}</span></div>
-  ${!people.length?'<div class="empty-team"><img src="/friends.svg" width="172" height="154" alt=""><p>Здесь появятся имена тех, кто отправил анкету.</p></div>':
+  ${!people.length?'<div class="empty-team"><img src="/seat.svg" width="195" height="150" alt=""><p>Здесь появятся имена тех, кто отправил анкету.</p></div>':
     `<div class="list">${people.map(p=>`<div class="person">${avatar(s,p)}<b class="name">${esc(p.name)}</b>
       <div class="status ${p.ready?'yes':''}">${p.ready?icon('check')+'Готово':'Пишет…'}</div>
       ${host?btn('remove','','link muted','close',`data-id="${p.id}" aria-label="Убрать игрока ${esc(p.name)}"`):''}
@@ -62,7 +62,7 @@ export function roster(s) {
 
 export function lobby(s) {
   return `<div class="page lobby public">
-    <div class="spread prep-heading"><h1>${s.role==='host'?'Сбор историй':'Подключайтесь с телефонов'}</h1>
+    <div class="spread prep-heading"><h1>${s.role==='host'?'Сбор ответов':'Подключайтесь с телефонов'}</h1>
       ${s.role==='host'?btn('preview',questionCount(s.questions.length)+' в анкете','link','help'):''}
     </div>
     ${s.role==='host'?'<p class="prep-note">Анкеты можно собрать заранее. В день встречи откройте свою игру с главной страницы в этом браузере.</p>':''}
@@ -76,21 +76,21 @@ export function questionnaire(s,draft) {
   const photos=s.questions.filter(q=>q.type==='image').length
   const intro=photos===n?'Выберите по одному снимку на каждый вопрос.':
     photos?'Отвечайте короткой фразой. В вопросах со значком фото загрузите по одному снимку.':
-    'Напишите по одной короткой фразе. Оставьте друзьям зацепку, а подробности расскажете за игрой.'
+    'Напишите по одной короткой фразе. Оставьте друзьям зацепку. Если захотите, расскажете подробности за игрой.'
   return `<div class="page questionnaire">
     <div class="survey-intro stack">
       <div class="tagline">${icon('chat')} Анкета для игры «Вот ты кто!»</div>
-      <h1>Ваши истории</h1>
-      <p>${intro} ${photos?'Подробности расскажете за игрой.':''}</p>
+      <h1>Ваши ответы</h1>
+      <p>${intro} ${photos?'Если захотите, расскажете подробности за игрой.':''}</p>
       <div class="form-meter">
         <div class="spread"><strong id="filled" aria-live="polite"></strong><span>${questionCount(n)}</span></div>
         <div class="meter" aria-hidden="true">${s.questions.map((_,i)=>`<i class="tone${i%6}"></i>`).join('')}</div>
       </div>
-      <img src="/friends.svg" alt="" width="210" height="188">
+      <img src="/listen.svg" alt="" width="240" height="192">
     </div>
     <form class="panel stack answer-form" id="answers">
       ${s.me?'':nameField}
-      <p class="muted">Имя увидят участники игры. ${photos?'Выбирайте фото, которые готовы показать всей компании. Они сохранятся на сервере после отправки анкеты.':'В самих историях не подписывайтесь.'}</p>
+      <p class="muted">Имя увидят участники игры. ${photos?'Выбирайте фото, которые готовы показать всей компании. Они сохранятся на сервере после отправки анкеты.':'В самих ответах не подписывайтесь.'}</p>
       <div id="name-error" role="alert"></div>
       ${s.questions.map((q,i)=>`<div class="answer stack">
         <label for="answer-${i}" class="labeltext"><span class="index tone${i%6}">${i+1}</span><span>${q.type==='image'?icon('image')+' ':''}${esc(q.prompt)}</span></label>
@@ -98,8 +98,8 @@ export function questionnaire(s,draft) {
         ${q.type==='image'?photoField(i,draft?.answers?.[i]):`<textarea id="answer-${i}" required name="answer" maxlength="160" placeholder="Пара слов или предложение" rows="2">${esc(draft?.answers?.[i])}</textarea>
         <span aria-hidden="true" class="remaining"></span>`}
       </div>`).join('')}
-      ${s.storiesPerPlayer===n?'':`<p class="muted">Игра случайно выберет ${s.storiesPerPlayer} из ${n} ваших историй.</p>`}
-      <p class="hint">Проверьте имя и истории. После отправки изменить их не получится.</p>
+      ${s.storiesPerPlayer===n?'':`<p class="muted">Игра случайно выберет ${s.storiesPerPlayer} из ${n} ваших ответов.</p>`}
+      <p class="hint">Проверьте имя и ответы. После отправки изменить их не получится.</p>
       <div id="answer-error" role="alert"></div>
       ${submit('Отправить ответы')}
       <p class="muted draft-note" role="status">Черновик сохраняется в этом браузере.</p>
@@ -110,7 +110,7 @@ export function questionnaire(s,draft) {
 export function waiting(s) {
   const name=esc(s.players.find(p=>p.id===s.me.id).name)
   return `<section class="page panel center stack received">
-    <img src="/friends.svg" width="182" height="163" alt="">
+    <img src="/listen.svg#sent" width="210" height="168" alt="">
     <div class="tagline">${icon('check')} Ответы приняты · Игра ${s.code}</div>
     <h1>Спасибо, ${name}!</h1>
     <p>Анкету можно закрыть. В день игры откройте ту же ссылку в этом браузере. Когда ведущий запустит игру, здесь появится поле.</p>

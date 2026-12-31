@@ -24,6 +24,10 @@ public/*
 !public/ui.js
 !public/qr.js
 !public/friends.svg
+!public/listen.svg
+!public/seat.svg
+!public/peek.svg
+!public/evening.svg
 !public/logo.svg
 !public/preview.png
 !public/fonts/

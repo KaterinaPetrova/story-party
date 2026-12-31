@@ -1,153 +1,101 @@
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="680" height="610" viewBox="0 0 680 610" fill="none" stroke="#1b2134" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
- <defs>
-  <path id="flash" d="M0-26Q3-3 21 0Q3 3 0 26Q-3 3-21 0Q-3-3 0-26Z"/>
-  <path id="plus" d="M-11 0H11M0-11V11"/>
-  <g id="trainer">
-   <path fill="#fffdf5" d="M-22-9C-24-20-19-27-12-27Q2-16 13-27C18-27 21-23 23-19L30-10C47 1 62-8 71 8Q78 21 68 27Q25 37-22 26C-27 22-26 8-22-9Z"/>
-   <path fill="#fffdf5" d="M-24 13Q22 22 73 11Q78 25 68 30Q28 40-23 30Q-28 25-24 13Z"/>
-   <path stroke-width="3.5" d="M44 16Q40 4 54-1M17-11L28-16M25-3L36-9M35 3L43-3"/>
-   <path stroke-width="3.2" d="M-21-9Q-6-4-7 15M-16 23L-6 24"/>
-   <path fill="currentColor" stroke-width="2.8" d="M4-4L7 1L13 2L9 6L10 12L4 9L-1 12L0 6L-4 2L2 1Z"/>
-  </g>
- </defs>
-
- <!-- A few motion accents and sparks -->
- <g stroke-width="4">
-  <use xlink:href="#flash" transform="translate(78 100) rotate(-13)" fill="#72dfbe"/>
-  <use xlink:href="#flash" transform="translate(555 67) rotate(13) scale(.8)" fill="#ffcc37"/>
-  <use xlink:href="#flash" transform="translate(624 443) rotate(14) scale(.88)" fill="#c6a9ff"/>
-  <use xlink:href="#flash" transform="translate(301 537) rotate(-8) scale(.72)" fill="#ffcc37"/>
-  <use xlink:href="#plus" transform="translate(54 247) rotate(-12)"/>
-  <use xlink:href="#plus" transform="translate(606 496) rotate(-19) scale(.67)"/>
-  <use xlink:href="#plus" transform="translate(284 54) rotate(14) scale(.84)"/>
-  <use xlink:href="#plus" transform="translate(46 410) rotate(-14) scale(.85)"/>
-  <circle cx="128" cy="63" r="7" fill="#ff664c"/>
-  <circle cx="645" cy="274" r="8" fill="#ffcf4b"/>
-  <circle cx="499" cy="101" r="6" fill="#75deba"/>
-  <circle cx="87" cy="388" r="6" fill="#c6a9ff"/>
-  <path fill="#ff664c" d="M164 81L139 58L154 51Z"/>
-  <path fill="#77debc" d="M599 100L600 62L616 66Z"/>
+<svg viewBox="0 0 700 536" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="trio">
+<title id="trio">За столом трое котов. У каждого в лапах своя кружка.</title>
+<defs>
+ <filter id="ink" x="-4%" y="-6%" width="108%" height="112%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency=".066 .047" numOctaves="3" seed="12" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="2.85" xChannelSelector="R" yChannelSelector="G"/>
+ </filter>
+ <pattern id="dabs" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">
+  <circle cx="3" cy="5" r="1.45" fill="#192136"/><circle cx="9.5" cy="11.5" r="1.45" fill="#192136"/>
+ </pattern>
+</defs>
+<g fill="none" stroke="#1b2134" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+ <!-- Высокий чёрный кот. -->
+ <path fill="#1b2134" d="M203 394Q210 324 255 223Q213 195 215 145Q217 96 209 36Q209 22 223 30L292 83Q330 69 367 79Q389 53 425 19Q433 12 435 30L440 135Q447 184 413 215Q459 284 470 390Z"/>
+ <path stroke="#fff8e9" stroke-width="4" d="M232 62l28 28m146-26 12-17-1 35"/>
+ <g fill="#fff8e9" stroke="none">
+  <path d="M285 125C301 116 315 126 316 147C317 166 306 174 294 171C274 165 272 133 285 125Z"/>
+  <path d="M364 116C383 112 391 129 389 145C387 165 370 169 360 160C349 151 347 121 364 116Z"/>
+  <path d="M330 165q-8-7 12-8t7 8l-8 7Z"/>
+  <path d="M223 158l56 12-56-5zm-3 30 57-8-55 14zm167-17 49-20v6zm3 8 45-4-1 6z"/>
  </g>
- <path d="M183 91L176 51M203 95L219 60M153 104L132 92M631 112L651 97M52 161L30 151M49 186L24 187M310 487L314 465M326 493L339 474"/>
- <path d="M39 345C27 343 16 333 16 316M33 361L24 355M654 361Q645 375 626 377M639 392L649 387" stroke-width="3.8"/>
-
- <!-- Ground and the yellow card's stride -->
  <g fill="#1b2134" stroke="none">
-  <ellipse cx="192" cy="524" rx="84" ry="8"/>
-  <ellipse cx="88" cy="532" rx="20" ry="3"/>
-  <ellipse cx="428" cy="580" rx="127" ry="8"/>
-  <ellipse cx="596" cy="574" rx="19" ry="3.5"/>
+  <ellipse cx="306" cy="151" rx="8.5" ry="13.8"/><ellipse cx="380" cy="142" rx="8" ry="14"/>
  </g>
- <path stroke-width="22" d="M249 374Q248 436 196 479M176 382Q182 447 124 442"/>
- <g transform="translate(191 486) rotate(2)" color="#ff6551">
-  <use xlink:href="#trainer"/>
+ <!-- Рыжий полулежит. -->
+ <path fill="#ff6347" d="M59 423Q35 378 76 326Q37 293 60 226L52 153Q52 143 65 149L133 179Q165 167 190 174Q219 142 246 132Q253 128 252 144L250 215Q289 271 248 321Q268 348 283 403Z"/>
+ <g fill="#1b2134" stroke="none">
+  <path d="M119 185q6 30 21 41q5 3 6-4l-7-46zm34-9q0 26 17 42q6 5 5-7l-4-39zm-99 71q23 3 40 14t-41 4zm0 38q18-5 41 1t-35 15zM74 331q43 5 51 24q-21 1-65-5zm-20 36q35 2 43 14l-49 5z"/>
  </g>
- <g transform="translate(117 441) rotate(-23) scale(-1 1)" color="#ad8ef3">
-  <use xlink:href="#trainer"/>
+ <path stroke-width="4" d="M75 199l-7-30 27 19m128-15 14-17-2 23"/>
+ <path fill="#fff8e9" stroke="none" d="M119 232Q126 210 147 214C172 218 175 259 144 261Q110 261 119 232ZM189 239Q185 209 209 204C239 199 248 244 215 248Q193 251 189 239Z"/>
+ <g fill="#1b2134" stroke="none">
+  <path d="M170 252Q166 247 178 246Q201 241 194 251L188 261Q186 265 173 252Z"/>
+  <path d="M98 276Q44 257 9 263Q4 265 8 268Q51 266 98 276ZM96 285Q45 283 17 297L20 302Q39 291 96 285ZM227 260l59-23q9-2 6 4zm1 8 66-6q5 2 2 5z"/>
+  <g><ellipse cx="155" cy="234" rx="10" ry="14"/><ellipse cx="222" cy="223" rx="9.5" ry="14"/></g>
  </g>
- <path stroke-width="20" d="M120 275C-5 298 47 362 133 343"/>
-
- <!-- One of the players is keeping a secret -->
- <g transform="translate(215 263) rotate(-12)">
-  <rect x="-112" y="-122" width="232" height="265" rx="28" fill="#1b2134"/>
-  <rect x="-116" y="-129" width="231" height="264" rx="28" fill="#ee9319"/>
-  <rect x="-117" y="-137" width="232" height="264" rx="28" fill="#ffca30"/>
-  <path stroke="#ffe890" stroke-width="6" d="M-106-66V-106Q-106-126-87-126H-23M-11-126H-1"/>
-  <path stroke="#f8a523" stroke-width="8" d="M-85 116H83Q104 116 104 97V67"/>
-  <use xlink:href="#flash" transform="translate(-79 -96) scale(.77)" fill="#fffdf4" stroke-width="4.3"/>
-  <path d="M-60-53Q-50-69-30-63M10-75Q35-88 51-65" stroke-width="7.5"/>
-  <path d="M-61-33Q-41-33-22-19Q-43-19-59-10" stroke-width="7"/>
-  <ellipse cx="34" cy="-24" rx="27" ry="37" fill="#fffefa"/>
-  <ellipse cx="43" cy="-21" rx="15" ry="24" fill="#1b2134" stroke="none"/>
-  <circle cx="37" cy="-30" r="5.6" fill="#fffefa" stroke="none"/>
-  <path d="M-9-9Q8-18 10-5Q11 4-2 2"/>
-  <ellipse cx="72" cy="3" rx="12" ry="10" fill="#ff7456" stroke="none"/>
-  <g transform="translate(-9 16)">
-  <ellipse cx="-65" cy="8" rx="17" ry="11" fill="#ff7456" stroke="none"/>
-  <path d="M-46 17Q-5 42 46 8C53 71-23 83-46 17Z" fill="#1b2134"/>
-  <path d="M-18 51Q-7 34 8 44Q14 36 28 42Q9 64-18 51Z" fill="#ff8775" stroke="none"/>
-  <path d="M-47 10Q-45 19-54 21M41 6Q44 12 53 11" stroke-width="4"/>
-  <path d="M-68 23L-72 27M-58 23L-62 28M-4 70Q5 73 13 68" stroke-width="3.4"/>
+ <path stroke-width="4.5" d="M186 259q3 19-14 19m14-16q9 15 24-2"/>
+ <!-- Кот в чёрной шапочке. -->
+ <path fill="#fffdf3" d="M438 411Q439 345 476 307Q380 263 425 186L440 106Q442 94 454 104L500 153Q542 143 578 165L645 141Q659 135 655 152L632 230Q642 274 606 311Q658 322 670 412Z"/>
+ <path fill="#1b2134" d="M507 153Q552 148 578 165L646 141Q659 136 655 151L632 231Q640 273 606 311C582 306 568 282 569 251Q579 200 539 179Z"/>
+ <path d="M450 155l3-24 16 24" stroke-width="4.5"/>
+ <path d="M600 176l32-12-12 26" stroke="#fff8e9" stroke-width="4"/>
+ <path fill="#1b2134" stroke="none" d="M626 345Q650 342 667 397L588 410Q594 354 626 345Z"/>
+ <g transform="rotate(10 500 237)">
+  <path d="M447 254l-55 1m53 10-48 13" stroke-width="4.6"/>
+  <path d="M541 254l27-7m-28 15 28 1" stroke-width="4.4"/>
+  <path d="M571 246l83-16m-81 34 85 4" stroke="#fffdf3" stroke-width="4.7"/>
+  <path d="M637 233l42-9m-45 42 39 5" stroke-width="4.6"/>
+  <g>
+   <path d="M435 220q18-17 40-3m37 5q20-14 40 0" stroke-width="6.3"/>
+   <path d="M440 218q9 22 17-5m59 7q8 20 19-2" fill="#1b2134"/>
+   <path d="M492 248q-5 11-21 5m21-5q0 17 16 18" stroke-width="4"/>
   </g>
+  <path fill="#1b2134" stroke="none" d="M479 237q15-2 24 2l-11 13q-4 3-13-15Z"/>
  </g>
-
- <!-- Glove on hip -->
- <g transform="translate(93 347) rotate(-8)">
-  <rect x="-20" y="-18" width="16" height="38" rx="8" fill="#fffdf5"/>
-  <path fill="#fffdf5" d="M-5-14Q1-24 16-28C43-37 47-17 32-13C57-15 58 2 44 6C51 17 42 25 24 22C16 26 1 20-5 13Z"/>
-  <path d="M16-12L32-13M44 6L18 5" stroke-width="3.3"/>
+ <!-- Стол и стопка карт. -->
+ <path d="M39 407Q96 355 341 355Q559 348 669 405Q706 433 615 470Q490 510 324 509C157 508-32 469 39 407Z" fill="#ffce40"/>
+ <path d="M116 461C190 484 385 515 577 468Q519 504 344 504Q222 504 116 461" fill="url(#dabs)" opacity=".55" stroke="none"/>
+ <g transform="rotate(-13 369 431)">
+  <path fill="#fffdf3" d="M319 405l101 12 22 41-103-11z"/>
+  <path d="M321 410l100 12 18 31" stroke-width="3"/>
+  <path fill="#ff6347" d="M320 391l99 13 23 43-101-10z"/>
+  <path stroke="#fff8e9" stroke-width="4" d="M340 400l4 10m-9-6 14 1"/>
  </g>
- <!-- Glove held up by the speaker's mouth -->
- <path d="M343 320Q341 346 326 336Q313 330 316 301" stroke-width="19"/>
- <g transform="translate(310 272) rotate(-13)">
-  <rect x="-21" y="26" width="52" height="18" rx="9" fill="#fffdf5"/>
-  <path fill="#fffdf5" d="M-17 26C-27 19-40-7-32-14C-24-21-17-12-14-6L-18-36C-20-53-4-58-1-42C0-61 16-57 17-44L18-32C23-44 35-39 35-25L36-6C36 7 31 16 24 26Z"/>
-  <path d="M-1-42L1-16M18-32L18-15M-14-6Q-3-5-1 7" stroke-width="3.7"/>
+ <path fill="#fffaf0" d="M247 422l77-32 64 34-80 32z"/>
+ <path d="M304 434l-33-14m48 9-34-14m30-2-14-6" stroke-width="4.5"/>
+ <!-- Три разных кружки. -->
+ <g>
+  <path d="M274 215C225 197 236 278 285 257" stroke-width="17"/>
+  <path d="M274 215C225 197 236 278 285 257" stroke="#c6aafb" stroke-width="6"/>
+  <path fill="#c6aafb" d="M262 192Q290 205 330 194T408 194Q409 255 376 288Q338 302 295 288Q270 256 262 192Z"/>
+  <path stroke-width="5" d="M268 198Q276 238 401 199"/>
+  <path fill="#1b2134" stroke="none" d="M280 207Q344 201 398 204Q330 227 280 207Z"/>
+  <path fill="#1b2134" stroke="#fff9ee" stroke-width="4.5" d="M260 313Q235 241 271 238C302 233 325 279 287 291M261 253q14-7 23 6m-20 6q14-6 20 5m140 38q15-100-29-83c-29 12-32 60-4 57m16-44q-16-3-20 11m20 2q-16 0-19 10"/>
  </g>
-
- <!-- The detective's legs and raised arm -->
- <path d="M413 419Q397 499 420 535M491 437Q569 463 540 513" stroke-width="23"/>
- <g transform="translate(420 541) scale(-1 1)" color="#88ddbf">
-  <use xlink:href="#trainer"/>
+ <g transform="rotate(9 157 384)">
+  <path d="M97 357C41 319 54 432 107 406" stroke-width="22"/>
+  <path d="M97 357C41 319 54 432 107 406" stroke="#fef9eb" stroke-width="10"/>
+  <path fill="#fef9eb" d="M88 325Q105 306 150 315Q171 320 214 307Q225 304 220 321Q218 438 187 444Q136 453 110 429Z"/>
+  <path fill="#1b2134" stroke="none" d="M98 328Q166 305 210 321Q201 336 156 336Q116 335 98 328Z"/>
+  <path stroke-width="4.5" d="M92 324Q137 364 220 314"/>
+  <path d="M98 357q13 19 24 10t26 9 29 1 38-15" stroke="#fa593a" stroke-width="11"/>
+  <path d="M103 387q13 19 23 9t26 9 28 1 30-17" stroke="#fa593a" stroke-width="10"/>
+  <path fill="#ff6347" d="M45 413C33 387 40 367 64 363Q105 355 110 390Q112 415 85 416Q64 423 45 413Z"/>
+  <path stroke-width="4.5" d="M68 407q-6-13 9-22m8 23q-4-11 10-19"/>
  </g>
- <g transform="translate(536 518) rotate(17)" color="#ffca30">
-  <use xlink:href="#trainer"/>
+ <path fill="#ff6347" d="M240 339Q274 342 269 388C264 416 211 412 201 398Q192 386 207 369"/>
+ <path d="M234 403q-7-9-2-18m-14 16q-7-10-2-18" stroke-width="4.5"/>
+ <g>
+  <path d="M570 358C640 310 642 424 569 404" stroke-width="26"/>
+  <path d="M570 358C640 310 642 424 569 404" stroke="#ff6444" stroke-width="13"/>
+  <path fill="#ff6347" d="M460 315Q503 300 543 315L588 320Q593 356 570 387Q562 417 571 441Q536 458 481 444Q481 405 469 391Q454 367 460 315Z"/>
+  <path d="M464 319Q495 350 587 322" stroke-width="4.5"/>
+  <path d="M484 322q35-9 85 5-44 11-85-5" fill="#1b2134" stroke="none"/>
+  <path d="M517 370C503 350 488 361 490 377Q493 389 519 410C572 369 532 349 517 370Z" fill="#fff7eb" stroke="none"/>
+  <path d="M609 414Q641 384 602 367C561 349 539 391 560 410Q573 421 609 414Z" fill="#fffdf3"/>
+  <path d="M564 376q11 1 14 13m-4-18q13-1 17 10" stroke-width="4"/>
  </g>
- <path d="M570 345C650 336 620 248 577 190" stroke-width="20"/>
- <g transform="translate(555 152) rotate(-23)">
-  <rect x="-14" y="34" width="54" height="18" rx="9" fill="#fffdf5"/>
-  <path fill="#fffdf5" d="M-8 35C-20 29-34 2-23-8Q-21-10-17-10L-17-39C-17-56 4-56 4-38V-16Q14-23 23-11C37-15 41-4 40 7Q39 23 30 35Z"/>
-  <path d="M-17-10Q-6-12 5-6C18 1 11 15-2 12Q8 14 9 23M4-16V-7M23-11L21-1M12 5Q17 13 24 6Q30 11 36 7" stroke-width="3.6"/>
- </g>
-
- <!-- The second card investigates -->
- <path d="M368 334C326 351 308 399 349 394" stroke-width="19"/>
- <g transform="translate(469 327) rotate(12)">
-  <rect x="-109" y="-117" width="229" height="259" rx="27" fill="#1b2134"/>
-  <rect x="-113" y="-122" width="230" height="258" rx="28" fill="#cf3941"/>
-  <rect x="-115" y="-131" width="231" height="258" rx="28" fill="#ff654f"/>
-  <path stroke="#ff9d80" stroke-width="6" d="M-103-74V-101Q-103-120-85-120H-22M-9-120H2"/>
-  <path stroke="#ef4742" stroke-width="7" d="M-86 116H88Q105 116 105 99V56"/>
-  <g stroke-width="7" stroke="#fff9ee">
-   <use xlink:href="#plus" x="-84" y="-101"/>
-   <use xlink:href="#plus" x="80" y="92"/>
-  </g>
-  <path d="M-66-91Q-50-113-24-102M17-77Q39-88 54-66" stroke-width="6.5"/>
-  <ellipse cx="38" cy="-29" rx="26" ry="35" fill="#fffefa"/>
-  <ellipse cx="30" cy="-28" rx="15" ry="24" fill="#1b2134" stroke="none"/>
-  <circle cx="26" cy="-36" r="5" fill="#fffefa" stroke="none"/>
-  <ellipse cx="70" cy="8" rx="17" ry="10" fill="#fcaa84" stroke="none"/>
-  <path d="M62 4L58 12M72 4L68 12M82 4L78 12" stroke-width="3.2"/>
-  <path fill="#1b2134" d="M-11 38C-11 29 3 35 17 29Q31 25 43 12C53 72-7 86-11 38Z"/>
-  <path fill="#ffaca1" stroke="none" d="M-3 53Q1 40 15 46Q21 39 33 43C25 59 10 69-3 53Z"/>
-  <path d="M37 9Q45 13 49 18M12 77L23 73" stroke-width="4"/>
-
-  <!-- Magnifying glass: handle, mint frame, transparent-looking glints -->
-  <path fill="#bba0fa" d="M-72 7L-53 16L-93 99Q-99 109-111 104Q-122 99-117 88Z"/>
-  <path d="M-66 16L-90 60" stroke="#eadcff" stroke-width="4"/>
-  <path fill="#fffdf5" d="M-71 2L-46 15L-57 37L-82 24Z"/>
-  <circle cx="-41" cy="-28" r="60" fill="#75debc" stroke-width="6.4"/>
-  <circle cx="-41" cy="-28" r="48.5" fill="#ffe1ce" stroke-width="4.3"/>
-  <ellipse cx="-38" cy="-28" rx="33" ry="44" fill="#fffefa"/>
-  <ellipse cx="-47" cy="-27" rx="20" ry="31" fill="#1b2134" stroke="none"/>
-  <circle cx="-53" cy="-37" r="7" fill="#fffefa" stroke="none"/>
-  <circle cx="-42" cy="-16" r="3.4" fill="#fffefa" stroke="none"/>
-  <path stroke-width="5.7" stroke="#fffefa" d="M-80-66Q-67-81-46-82M-36-82L-31-81M-75-45L-62-60"/>
-  <path fill="#ff654f" d="M22 7C-2 17 0-8 15-6"/>
- </g>
- <!-- Arm over the front edge -->
- <g transform="translate(366 379) rotate(18)">
-  <rect x="-36" y="-6" width="17" height="40" rx="8" fill="#fffdf5"/>
-  <path fill="#fffdf5" d="M-22 0Q-25-10-15-22L-7-33C3-42 14-31 6-20C15-20 23-17 26-11Q29-4 22 1Q30 7 22 14Q23 27 8 28Q-7 32-19 25Z"/>
-  <path d="M6-20L-1-12M22 1Q6-6 0-3M22 14Q7 9 0 11" stroke-width="3.6"/>
- </g>
-
- <!-- Floating clue shared between the two friends -->
- <g transform="translate(391 85) rotate(8)">
-  <path fill="#1b2134" d="M-7 55C-109 52-104-56-1-58C101-58 110 35 41 51L7 78Q11 61-7 55Z"/>
-  <path fill="#c6a9ff" d="M-15 50C-113 41-107-64-4-64C94-64 103 29 36 46L1 73L4 51Z"/>
-  <path d="M-66-31Q-59-42-44-47M-33-52L-30-53" stroke="#f0e2ff" stroke-width="6"/>
-  <path fill="#fffdf5" stroke-width="4" d="M-28-25C-25-50 24-55 27-29C30-7 6-9 7 2L7 6L-11 6C-15-18 10-15 8-27C7-33-7-35-9-23Z"/>
-  <circle cx="-2" cy="24" r="10" fill="#fffdf5" stroke-width="4"/>
- </g>
-</svg>
+ <path fill="#fffdf3" d="M437 331C443 371 390 343 396 383Q401 410 461 392Q485 382 481 352"/>
+ <path d="M412 391q-6-13 9-18m6 22q-5-13 8-20" stroke-width="4.5"/>
+</g></svg>

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320" fill="none" stroke="#1b2134" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+ <title>Кот с карточкой</title>
+ <defs>
+  <filter id="ink" x="-4%" y="-5%" width="108%" height="110%">
+   <feTurbulence type="fractalNoise" baseFrequency=".066 .047" numOctaves="3" seed="12" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+ </defs>
+ <style>
+  #sent { display:none }
+  #sent:target { display:inline }
+  #sent:target ~ #writing { display:none }
+ </style>
+ <g filter="url(#ink)">
+  <!-- Одно ухо повёрнуто к собеседнику. -->
+  <path d="M81 253Q50 197 99 142Q68 110 78 75L85 18Q86 5 96 15L137 65Q162 63 187 78Q234 50 259 65Q270 73 227 113Q233 164 178 184Q210 206 205 261Z" fill="#1b2134"/>
+  <path d="M94 60l1-23 17 25m99 21 35-12-19 20" stroke="#fff8e9" stroke-width="4"/>
+  <g transform="rotate(18 156 123)">
+   <path fill="#fff8e9" stroke="none" d="M144 133q-3-6 7-5l11 1-10 10Z"/>
+   <path d="M88 134l18 3m-17 7 18-2m86-3 22-4m-23 10 18 3" stroke-width="3" stroke="#fff8e9"/>
+   <path d="M85 133l-31-5m32 16-28 7m160-17 38-7m-44 21 36 7" stroke-width="4"/>
+   <path d="M152 138q0 11-11 11m11-10q0 11 12 10" stroke="#fff8e9" stroke-width="3.5"/>
+  </g>
+  <path d="M66 248C27 228 6 182 32 166Q53 157 47 189Q43 212 90 210" fill="#1b2134"/>
+  <path fill="#ffce40" d="M20 264Q20 233 190 227Q363 216 389 253Q400 293 220 306Q44 310 20 264Z"/>
+  <path d="M67 198C45 230 52 258 86 264Q103 267 128 255L124 221" fill="#1b2134"/>
+  <g id="sent">
+   <path d="M92 235L217 215 302 254 166 283Z" fill="#fffdf3"/>
+   <path d="M127 241l55 25m-39-29 24 11" stroke-width="4"/>
+   <path d="M186 211l128-11 54 49-130 21-52-43Z" fill="#fff8e9"/>
+   <path d="M187 219l52 43 122-19" stroke-width="3"/>
+   <path d="M185 197l126-6 58 45-132 18Z" fill="#ff664c"/>
+   <path d="M212 206l13 13m-14-6 16-1" stroke="#fff8e9"/>
+   <path d="M189 200Q214 176 240 186L268 205C291 239 223 239 201 221" fill="#1b2134"/>
+   <path d="M243 204q10 3 12 17m-25-10q8 5 8 16" stroke="#fff8e9" stroke-width="3.5"/>
+   <path d="M95 218C130 212 158 245 137 261Q121 273 87 259" fill="#1b2134"/>
+   <path d="M110 236q15 3 18 21m-31-14q15 4 15 18" stroke="#fff8e9" stroke-width="3.5"/>
+   <g transform="rotate(18 156 123)" stroke="#fff8e9" stroke-width="6">
+    <path d="M103 115q15 12 32-2m34-1q16 13 31-3"/>
+   </g>
+  </g>
+  <g id="writing">
+   <path transform="rotate(18 156 123)" fill="#fff8e9" stroke="none" d="M117 102C134 101 142 122 131 134C119 148 104 133 105 120Q105 105 117 102ZM182 100C203 101 203 136 185 137C162 136 166 100 182 100Z"/>
+   <ellipse cx="128" cy="117" rx="7.5" ry="10" stroke="none" fill="#1b2134"/>
+   <ellipse cx="191" cy="136" rx="7.5" ry="11" stroke="none" fill="#1b2134"/>
+   <path d="M101 223L251 245 302 273 178 289Z" fill="#ff6347"/>
+   <path d="M110 235L237 140Q243 135 252 137L361 164Q375 168 363 178L229 269Q222 275 214 273L111 250Q100 247 110 235Z" fill="#fffdf3"/>
+   <path d="M215 184l89 19m-109-3 69 14m-86 2 41 9" stroke-width="5"/>
+   <path d="M184 189C199 173 206 150 242 143Q269 138 279 150C296 179 231 181 222 182L202 204Z" fill="#1b2134"/>
+   <path d="M264 150q8 5 4 18m-15-17q7 6 2 20" stroke="#fff8e9" stroke-width="3.5"/>
+   <path d="M93 221C136 193 198 220 157 253Q131 270 91 258" fill="#1b2134"/>
+   <path d="M143 223q18 5 13 22m-28-14q15 5 12 22" stroke="#fff8e9" stroke-width="3.5"/>
+  </g>
+ </g>
+</svg>

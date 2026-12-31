@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 108" fill="none" stroke="#1b2134" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+  <title>Любопытный взгляд</title>
+  <style>
+    #ginger { display:none }
+    #ginger:target { display:inline }
+    #ginger:target ~ #black { display:none }
+  </style>
+  <g id="ginger">
+    <path d="M22 98Q9 81 20 52L15 17Q14 12 20 14L58 29Q75 22 96 24L128 7Q132 5 132 10L130 49Q148 78 132 96Q90 104 22 98Z" fill="#ff6347"/>
+    <path fill="#1b2134" stroke="none" d="M53 28Q57 44 69 47L64 25ZM74 24Q82 51 89 44L85 23ZM18 64Q41 71 14 74L19 83Q52 80 14 85Z"/>
+    <path d="M26 42l-3-16 15 7m77-6 10-9-1 16" stroke-width="3.5"/>
+    <path d="M42 84L4 79m38 12L7 96m116-14 32-13m-33 20 34-3" stroke-width="4"/>
+    <path d="M82 84l12-1-6 6Z" fill="#1b2134"/>
+  </g>
+  <g id="black">
+    <path d="M22 99Q14 90 18 42L14 12Q12 4 21 9L55 29Q81 22 96 27Q118 7 125 4Q131 1 131 10L135 75Q135 93 128 97Z" fill="#1b2134"/>
+    <path d="M27 33l-2-9 12 8m76-6 9-9 1 15M28 80l19 5m-18 6 17-2m73-8 12-6m-12 12 12-1" stroke="#fff8e9" stroke-width="3.7"/>
+    <path d="M83 83l13-1-7 7Z" stroke="#fff8e9" fill="#fff8e9" stroke-width="3"/>
+    <path d="M23 79 4 74m20 17L6 94m130-21 17-9m-17 21 20-2" stroke-width="4"/>
+  </g>
+  <g stroke="none" fill="#fff8e9">
+    <ellipse cx="65" cy="68" rx="14.8" ry="17.5"/>
+    <ellipse cx="105" cy="63" rx="13.8" ry="17"/>
+  </g>
+  <g stroke="none" fill="#1b2134">
+    <ellipse cx="72" cy="66" rx="6.8" ry="10"/>
+    <ellipse cx="111" cy="61" rx="6.7" ry="10"/>
+  </g>
+  <path d="M11 99Q64 102 144 96"/>
+</svg>

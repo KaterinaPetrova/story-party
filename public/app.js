@@ -355,7 +355,8 @@ function apply(next) {
     window.scrollTo(0,0)
   }
   if (updated || prev.wifi!==next.wifi) {
-    const title={lobby:'Подготовка',board:'Игровое поле',vote:'Чья история?',suspense:'Коллективное заблуждение',reveal:'Автор истории',bonus:'Бонусный вопрос',finished:'Итоги игры'}
+    const photo=next.round && next.questions[next.round.q].type==='image'
+    const title={lobby:'Подготовка',board:'Игровое поле',vote:photo?'Чьё фото?':'Кто это написал?',suspense:'Коллективное заблуждение',reveal:photo?'Автор фото':'Автор ответа',bonus:'Бонусный вопрос',finished:'Итоги игры'}
     document.title=title[phase]+' · Вот ты кто!'
     document.body.classList.toggle('shared',presenting)
     document.body.classList.toggle('hosting',next.role==='host')
@@ -765,7 +766,7 @@ document.addEventListener('click',e=>{
     case 'reveal':act('reveal',{cardId});break
     case 'demoVote':demoPick={cardId,choice:value};act('reveal',{cardId});break
     case 'force':
-      confirmAction('Показать автора сейчас?','Те, кто не успел проголосовать, пропустят эту историю.','Раскрыть','forceYes');break
+      confirmAction('Показать автора сейчас?','Те, кто ещё не проголосовал, пропустят эту карточку.','Раскрыть','forceYes');break
     case 'forceYes':act('reveal',{cardId,force:true});break
     case 'bonus':act('bonus',{cardId});break
     case 'guess':act('guess',{cardId,choice:Number(value)});break
@@ -774,10 +775,10 @@ document.addEventListener('click',e=>{
     case 'next':act('next',{cardId});break
     case 'finish':{
       const {extra,topics,attempts}=state.finish
-      if(!extra) confirmAction('Подвести итоги?',`У всех поровну попыток угадать автора — по ${attempts[0]}. Неоткрытые истории останутся в секрете.`,'Завершить игру','finishYes')
+      if(!extra) confirmAction('Подвести итоги?',`У всех поровну попыток угадать автора — по ${attempts[0]}. Ответы на закрытых карточках останутся в секрете.`,'Завершить игру','finishYes')
       else if(topics) confirmAction('Закончить сейчас?','У игроков пока разное число попыток. Сохраним текущий счёт с учётом ставок и бонусов.','Завершить игру','finishYes')
-      else open('Пора подводить итоги?',`<p>Дадим слово тем, чьи истории звучали реже? Тогда у всех будет поровну попыток угадать автора.</p>
-        ${btn('balance','Ещё '+extra+' '+plural(extra,'история','истории','историй')+' и финал','yellow wide','star')}
+      else open('Пора подводить итоги?',`<p>Откроем карточки тех, чьи ответы выпадали реже? Тогда у всех будет поровну попыток угадать автора.</p>
+        ${btn('balance','Ещё '+extra+' '+plural(extra,'карточка','карточки','карточек')+' и финал','yellow wide','star')}
         ${btn('finishYes','Завершить сейчас','link')}`)
       break
     }

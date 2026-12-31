@@ -21,6 +21,7 @@ test('Пять наборов на главной создают независ�
     assert.equal(room.storiesPerPlayer, set.topics.length);
     const saved = state(room, token);
     assert.equal(matchPreset(saved.questions), set);
+    assert.match(hostedRoomRow({...saved,playerCount:0}), /Сбор ответов/);
     assert.match(hostedRoomRow({...saved,playerCount:0}), /Повторить вопросы/);
     const copy = createRoom('EFGHI', { questions:saved.questions });
     assert.notEqual(copy.token, token);
