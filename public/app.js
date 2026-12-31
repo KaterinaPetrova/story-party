@@ -16,7 +16,7 @@ const hostKey = c => 'year-stories/host/' + c
 const token = screen ? null : localStorage.getItem(admin?hostKey(code):key(code))
 let state, busy = false, revision = 0, toastTimer, submissionId
 let sound = localStorage.getItem('year-stories/sound') === '1', audio
-let timer, lastSync, demoTimer, gone = false
+let timer, lastSync, demoTimer, demoPick, gone = false
 const draftKey = 'year-stories/answers/' + code
 const hostIndex = 'year-stories/host-rooms'
 const isCode = c => /^[A-Z]{5}$/.test(c)
@@ -112,15 +112,18 @@ function setup(initial='meet',source=null) {
         <div id="topics"></div>
         <div class="spread" id="add-topic">${btn('catalog','Все темы','link','plus')}${btn('add','Свой вопрос','link','edit')}</div>
       </section>
-      <label>Сколько историй взять у каждого?
-        <select id="limit" name="limit"></select>
-        <span class="muted" id="limit-hint"></span>
-      </label>
+      <p class="muted" id="limit-hint"></p>
+      <details class="more-settings" id="limit-settings">
+        <summary>Сделать поле меньше</summary>
+        <label>Сколько ответов каждого игрока попадёт на поле?
+          <select id="limit" name="limit"></select>
+        </label>
+      </details>
       <label class="line"><input type="checkbox" name="surprises" checked>Спрятать бонусные вопросы на поле</label>
       <p class="muted joinhint">В подборке необычные новости 2026 года. Отвечает только тот, чей ход. За верный ответ игрок получает ещё одно очко.</p>
       ${submit('Создать анкету для игры')}
     </form>`)
-  const drafts = Object.fromEntries(sets.map(set=>[set.id,{topics:set.topics}]))
+  const drafts = Object.fromEntries(sets.map(set=>[set.id,{topics:set.topics,surprises:Boolean(set.bonus)}]))
   const surprises=$('#create [name=surprises]')
   if(source) {
     drafts[initial]={topics:source.questions,limit:source.storiesPerPlayer,surprises:source.surprises!==false}
@@ -176,7 +179,7 @@ function selectTopics() {
     <div class="catalog">${custom.length?section('Свои вопросы',0,custom.length):''}
       ${section('Знакомство',custom.length,friendsStart)}
       ${section('Для друзей',friendsStart,yearStart)}
-      ${section('Новый год · Итоги года',yearStart,first)}
+      ${section('Новый год',yearStart,first)}
       ${groups.map((heading,i)=>section(heading,first+6*i,first+6*i+6)).join('')}
     </div>
     <button class="btn yellow wide" type="button">Применить</button>`
@@ -246,7 +249,7 @@ function updateTopics() {
   const n = $('#topics').childElementCount
   const limit = $('#limit')
   const k = Number(limit.value)===limit.options.length ? n : Math.min(Number(limit.value),n)
-  limit.innerHTML = Array.from({length:n},(_,i)=>`<option value="${i+1}">${i+1===n?'Все истории ('+n+')':(i+1)+' из '+n+' случайным образом'}</option>`).join('')
+  limit.innerHTML = Array.from({length:n},(_,i)=>`<option value="${i+1}">${i+1===n?'Все ответы ('+n+')':(i+1)+' из '+n+', игра выберет случайно'}</option>`).join('')
   limit.value=k
   limit.onchange=hint
   $('#amount').textContent=n+' из '+topicLimit
@@ -256,7 +259,11 @@ function updateTopics() {
 }
 function hint() {
   const k = Number($('#limit').value)
-  $('#limit-hint').textContent = 'Для шестерых это '+(k*6)+' '+plural(k*6,'карточка','карточки','карточек')+'. '+(k===$('#topics').childElementCount?'Выбирайте любые темы и заканчивайте, когда захотите.':'Игра заранее отберёт часть ответов.')
+  const all = k===$('#topics').childElementCount
+  $('#limit-hint').textContent = (all?'На поле попадут все ответы. ':'На поле попадёт часть ответов. ')+
+    'Для шестерых это '+(k*6)+' '+plural(k*6,'карточка','карточки','карточек')+
+    '. Открывать все не нужно: игроки сами выбирают темы по настроению, а закончить можно в любой момент.'
+  if(!all) $('#limit-settings').open=true
 }
 function joinForm() {
   open('Войти в игру',`<form id="join" class="stack">
@@ -376,7 +383,8 @@ function apply(next) {
       } else if(!ready && !$('#answers')) showQuestionnaire(next)
     }
   } else {
-    main.innerHTML = phase==='board'?board(next):phase==='finished'?final(next,screen):stage(next)
+    main.innerHTML = phase==='board'?board(next):phase==='finished'?final(next,screen):
+      stage(next,demoPick?.cardId===next.round.cardId?demoPick.choice:undefined)
     if(prev?.phase==='board' && phase==='vote') main.querySelector('.story')?.classList.add('opening')
     if(phase==='reveal' && next.round.surprise && (updated || prev?.round?.cardId!==next.round.cardId)) {
       main.querySelector('.bonus-splash')?.classList.add('play')
@@ -755,6 +763,7 @@ document.addEventListener('click',e=>{
       break
     }
     case 'reveal':act('reveal',{cardId});break
+    case 'demoVote':demoPick={cardId,choice:value};act('reveal',{cardId});break
     case 'force':
       confirmAction('Показать автора сейчас?','Те, кто не успел проголосовать, пропустят эту историю.','Раскрыть','forceYes');break
     case 'forceYes':act('reveal',{cardId,force:true});break

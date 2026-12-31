@@ -38,7 +38,7 @@ export function board(s) {
   const mine = s.turnId===s.me?.id
   return `<div class="page field ${s.questions.length>7?'many ten':s.questions.length>4?'many':''}"><div class="spread"><h1>${topics?'Последние истории':'Игровое поле'}</h1><span class="pill">${topics?'До финала '+extra:'Открыто '+progress(s)+' из '+s.cards.length}</span></div>
   <div class="playarea"><div class="stack">
-  ${topics?'<div class="hint">Остались темы, которые помогут дать каждому поровну попыток угадать автора. После последней истории игра подведёт итоги.</div>':host(s)&&s.demo&&!progress(s)?'<div class="hint"><b>Вы ведёте демо.</b> Откройте любую карточку. Четверо игроков голосуют автоматически.</div>':''}
+  ${topics?'<div class="hint">Остались темы, которые помогут дать каждому поровну попыток угадать автора. После последней истории игра подведёт итоги.</div>':host(s)&&s.demo&&!progress(s)?'<div class="hint"><b>Это демо.</b> Откройте любую карточку и угадайте, кто из четверых это написал. В настоящей игре на карточках будут ответы ваших друзей.</div>':''}
   <div class="turn">${avatar(s,player(s,s.turnId))}<b>${mine?'Ваш ход':('Ходит '+name(s,s.turnId))}</b>${canPick?`<span>${mine?'Выберите карточку':s.demo?'Откройте карточку за игрока':'Игрок выбирает на телефоне. Вы можете открыть карточку по его просьбе.'}</span>`:''}</div>
   <div class="board">${rows}</div>
   ${host(s)&&progress(s)?`<div class="line">${btn('finish','Подвести итоги','link','trophy')}${!extra?'<span class="muted">У всех поровну попыток угадать автора</span>':''}</div>`:''}
@@ -94,7 +94,10 @@ function vote(s) {
   const photo=s.questions[round.q].type==='image'
   const waiting=players.length-round.voted
   let choices=''
-  if(s.role!=='player') choices=`<h2>${photo?'Чьё фото?':'Чья история?'}</h2>${s.demo?'<p>В демо игроки голосуют автоматически.</p>':waiting?'<p>Голосуйте на своих телефонах.</p>':''}`
+  if(s.role!=='player' && s.demo) choices=`<h3>Кто это написал?</h3>
+      <span class="muted vote-notice">Угадайте сами. В настоящей игре каждый выбирает имя на своём телефоне.</span>
+      <div class="choices">${players.map(p=>btn('demoVote',avatar(s,p)+'<span class="name">'+esc(p.name)+'</span>','','',`data-value="${p.id}"`)).join('')}</div>`
+  else if(s.role!=='player') choices=`<h2>${photo?'Чьё фото?':'Чья история?'}</h2>${waiting?'<p>Голосуйте на своих телефонах.</p>':''}`
   else {
     if(me.vote!==undefined) choices=`<div class="voted">${icon('check')} ${me.isAuthor?'Ваш прогноз — '+forecast(s,me.vote,me.id):'Ваш выбор — '+name(s,me.vote)}</div>
       ${me.bet?`<p class="line bet-accepted" role="status">Ставка ×2 принята ${betDots(me.betsLeft)}</p>`:''}`
@@ -105,8 +108,8 @@ function vote(s) {
       ${namesForVote(s)}`
   }
   return `<section class="center stack ballot">${choices}
-    <div class="counter" role="status">${icon('people')}${waiting?'Голоса':'Все проголосовали'} · ${round.voted} из ${players.length}</div>
-    ${host(s)?waiting?btn('force','Не ждать остальных','link muted'):btn('reveal','Раскрыть автора','red','star'):!waiting?'<p class="muted">Ведущий сейчас откроет имя</p>':''}
+    <div class="counter" role="status">${icon('people')}${s.demo?'Игроки уже проголосовали':waiting?'Голоса':'Все проголосовали'} · ${round.voted} из ${players.length}</div>
+    ${host(s)?waiting?btn('force','Не ждать остальных','link muted'):s.demo?btn('reveal','Раскрыть без догадки','link muted'):btn('reveal','Раскрыть автора','red','star'):!waiting?'<p class="muted">Ведущий сейчас откроет имя</p>':''}
   </section>`
 }
 function suspense(s) {
@@ -163,7 +166,7 @@ function voteTable(s) {
   }).join('')
   const numeric=typeof r.prediction==='number'
   const target=r.prediction===undefined?'Пропуск':numeric?String(r.prediction):
-    r.prediction===author.id?'Себя':name(s,r.prediction)
+    r.prediction===author.id?'«Меня угадают»':'Выберут: '+name(s,r.prediction)
   return `<section class="panel vote-table" aria-labelledby="breakdown-title">
     <h2 id="breakdown-title">Кто за кого</h2>
     <table aria-labelledby="breakdown-title">
@@ -172,7 +175,7 @@ function voteTable(s) {
       <tfoot>
         <tr class="prediction-row">
           <th scope="row"><small>Автор</small>${who(author)}</th>
-          <td colspan="2"><small>Прогноз</small><b>${target}</b></td>
+          <td colspan="2"><small>Прогноз автора</small><b>${target}</b></td>
           <td class="no-stake" aria-label="Прогноз без очков">—</td>
         </tr>
         <tr><td class="prediction-note" colspan="4">${forecastReason(s)}</td></tr>
@@ -273,7 +276,16 @@ function personalResult(s) {
     hit?'+'+vote.points:signedScore(vote.points))
 }
 
-export function stage(s) {
+function demoResult(s,guess) {
+  if(s.phase!=='reveal' || !s.demo || !guess) return ''
+  const hit=guess===s.round.authorId
+  return `<div class="my-result ${hit?'hit':'miss'}" role="status">
+    ${icon(hit?'check':'close')}<div><strong>${hit?'Вы угадали!':'В этот раз мимо'}</strong>
+    <p>${hit?'':'Ваш выбор — '+name(s,guess)+'. '}Автор — ${name(s,s.round.authorId)}</p></div></div>`
+}
+
+// `guess` is the visitor's own pick in the demo. It lives only in the browser.
+export function stage(s,guess) {
   if(s.phase==='suspense') return suspense(s)
   if(s.phase==='bonus') return quiz(s)
   const r=s.round, q=s.questions[r.q]
@@ -284,7 +296,7 @@ export function stage(s) {
       <button class="link photo-retry" type="button" data-do="retryPhoto" hidden>Загрузить снимок ещё раз</button>`:
     `<h2 class="${r.answer.length>85?'long':''}">«${esc(r.answer)}»</h2>`
   const story=`<div class="panel story tone${r.q%6}"><p>${esc(q.prompt)}</p>${content}</div>`
-  return `<div class="page stage${s.phase==='reveal'?' reveal-stage':''}${photo?' photo-stage':''}">${personalResult(s)}<div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
+  return `<div class="page stage${s.phase==='reveal'?' reveal-stage':''}${photo?' photo-stage':''}">${personalResult(s)}${demoResult(s,guess)}<div class="spread"><h1>${esc(q.title)}</h1><span class="pill">${progress(s)} из ${s.cards.length}</span></div>
     ${s.phase==='vote'?story+vote(s):reveal(s,story)}</div>`
 }
 const titles={
@@ -351,8 +363,8 @@ export function final(s,screen) {
       <h1>${ranked?winners.map(p=>esc(p.name)).join(', '):'Вот это компания!'}</h1>
       <p>${ranked?points(max)+' · ':''}Сыграно ${progress(s)} из ${s.cards.length}</p>
       ${showing?ceremonyButtons(s):''}
-      <p class="muted">${s.finish.extra?'У игроков было разное число попыток угадать автора.':'У всех поровну попыток угадать автора — по '+s.finish.attempts[0]+'.'}</p>
+      <p class="muted">${s.finish.extra?'Игру остановили раньше, поэтому попыток угадать автора у игроков не поровну.':'У всех поровну попыток угадать автора — по '+s.finish.attempts[0]+'.'}</p>
       ${s.wifi?'<p class="muted">Через пять минут после финала доступ по Wi-Fi закроется автоматически.</p>':''}
-      ${screen?'':'<a class="btn red" href="/">На главную</a>'}
+      ${screen||showing?'':'<a class="btn red" href="/">На главную</a>'}
     </section>${scores(s)}</div></div>`
 }

@@ -407,27 +407,31 @@ test('На выбор есть 30 вопросов и 6 стартовых. Де
   assert.throws(() => createRoom('ABCDE', { questions:library.slice(0, 11) }), {status:400});
 });
 
-test('Итоги года. Девять текстовых вопросов и одна загрузка фото с подсказками', async () => {
-  const { questions: initial, library, yearQuestions, yearQuestion } = await import('../public/ui.js');
+test('Новый год. Восемь текстовых вопросов и одна загрузка фото с подсказками, прежние десять тем остаются только для старых комнат', async () => {
+  const { questions: initial, library, yearQuestions, yearQuestion, classicYearQuestions } = await import('../public/ui.js');
   const { questionnaire, preview, questionHelp } = await import('../public/preparation.js');
-  assert.equal(yearQuestions.length, 10);
-  assert.equal(new Set([...initial, ...library, ...yearQuestions].map(q => q.title)).size, 46);
+  assert.equal(yearQuestions.length, 9);
+  assert.deepEqual(yearQuestions.map(q => q.title), ['Открытие года', 'Провал года', 'Фотография года', 'AI-откровение года', 'Достижение года', 'Переобувка года', 'Переживание года', 'Не буду в новом году', 'Цель на новый год']);
+  assert.equal(classicYearQuestions.length, 10);
+  for (const topic of classicYearQuestions) assert.equal(yearQuestion(topic), topic);
+  assert.notEqual(yearQuestions[3].prompt, classicYearQuestions[2].prompt);
+  assert.equal(new Set([...initial, ...library, ...yearQuestions].map(q => q.title)).size, 45);
   const { room } = createRoom('ABCDE', { questions: yearQuestions });
   const form = state(restoreRoom(JSON.parse(JSON.stringify(room))));
   const html = questionnaire(form);
-  assert.equal(form.storiesPerPlayer, 10);
-  assert.equal(html.match(/<textarea [^>]+><\/textarea>/g).length, 9);
-  assert.equal(html.match(/<summary>Подсказка и пример<\/summary>/g).length, 9);
+  assert.equal(form.storiesPerPlayer, 9);
+  assert.equal(html.match(/<textarea [^>]+><\/textarea>/g).length, 8);
+  assert.equal(html.match(/<summary>Подсказка и пример<\/summary>/g).length, 8);
   assert.equal(html.match(/type="file"/g).length, 1);
-  assert.ok(html.includes('accept="image/*"') && html.includes('id="answer-4"'));
-  assert.equal(form.questions[4].type, 'image');
-  assert.equal(questionHelp({...form.questions[4], type:'text'}), '');
+  assert.ok(html.includes('accept="image/*"') && html.includes('id="answer-2"'));
+  assert.equal(form.questions[2].type, 'image');
+  assert.equal(questionHelp({...form.questions[2], type:'text'}), '');
   assert.equal(form.questions[1].title, 'Провал года');
   assert.equal(form.questions[1].prompt, 'Что у вас в этом году не получилось?');
-  const last = yearQuestion(form.questions[9]);
+  const last = yearQuestion(form.questions[6]);
   assert.equal(last.title, 'Переживание года');
   assert.equal(last.prompt, 'Какое событие этого года оставило в вас самый глубокий след?');
-  assert.match(last.hint, /особенно сильно вас затронул и надолго отпечатался в памяти/);
+  assert.match(last.hint, /Иногда это большое событие, а иногда один разговор или объятие/);
   assert.equal(last.example, 'Минут пять стояли в прихожей в обнимку. Даже рюкзаки не сняли.');
   const hostPreview = preview(form);
   for (const q of form.questions) {
@@ -443,8 +447,8 @@ test('Итоги года. Девять текстовых вопросов и �
   assert.equal(questionHelp(initial[0]), '');
 });
 
-test('Прежняя ссылка на «Новый год» обновляет вопросы 2 и 10 только до старта и сохраняет ответы', async () => {
-  const { previousYearFailure, previousYearEnding, yearQuestions } = await import('../public/ui.js');
+test('Прежняя ссылка на «Новый год» из десяти тем обновляет вопросы 2 и 10 только до старта и сохраняет ответы', async () => {
+  const { previousYearFailure, previousYearEnding, classicYearQuestions: yearQuestions } = await import('../public/ui.js');
   const { questionnaire } = await import('../public/preparation.js');
   const current = createRoom('ABCDE', { questions: yearQuestions }).room.questions;
   const old = yearQuestions.with(1, previousYearFailure).with(9, previousYearEnding);

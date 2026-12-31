@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoom, state, submitForm, act } from '../game.mjs';
-import { presets, presetCards } from '../public/ui.js';
+import { classicYearQuestions, presets, presetCards } from '../public/ui.js';
 import { hostedRoomRow, matchPreset } from '../public/history.js';
 import { stage } from '../public/game.js';
 
-test('Четыре набора на главной создают независимые комнаты с бонусами и распознаются после сохранения', () => {
+test('Пять наборов на главной создают независимые комнаты с бонусами и распознаются после сохранения', () => {
   const home = presetCards();
-  assert.equal((home.match(/data-do="create"/g) ?? []).length, 4);
+  assert.equal((home.match(/data-do="create"/g) ?? []).length, 5);
   assert.match(home, /18\+/);
   assert.doesNotMatch(home, /Оушена/);
-  assert.deepEqual(presets.map(({id,topics}) => [id,topics.length]), [['meet',6],['year',10],['dance',3],['fast',3]]);
+  assert.deepEqual(presets.map(({id,topics}) => [id,topics.length]), [['meet',6],['friends',6],['year',9],['dance',3],['fast',3]]);
   for (const set of presets) {
     assert.ok(home.includes('data-value="'+set.id+'"') && home.includes(set.title));
     assert.equal(new Set(set.topics.map(q => q.title)).size, set.topics.length);
@@ -32,6 +32,11 @@ test('Четыре набора на главной создают незави�
 });
 
 test('История показывает итоги, правильно обрабатывает название пользовательской темы', () => {
+  // Rooms created with the ten classic topics keep their name and are repeated as a copy.
+  const classic = classicYearQuestions.map(({title,prompt,type='text'}) => ({title,prompt,type}));
+  assert.equal(matchPreset(classic).title, 'Новый год');
+  assert.equal(matchPreset(classic).id, undefined);
+  assert.match(hostedRoomRow({code:'ABCDG',playerCount:6,phase:'lobby',questions:classic}), /<b>Новый год<\/b>/);
   const row = hostedRoomRow({code:'ABCDF',playerCount:5,phase:'finished',questions:[{title:'<b>Мой набор</b>',prompt:'Привет?'}]});
   assert.match(row, /&lt;b&gt;Мой набор&lt;\/b&gt;/);
   assert.match(row, /Завершена · 1 вопрос · 5 игроков/);

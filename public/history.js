@@ -1,4 +1,4 @@
-import { esc, icon, plural, presets, sameQuestion } from './ui.js'
+import { classicYearQuestions, esc, icon, plural, presets, sameQuestion } from './ui.js'
 
 const hostKey = code => 'year-stories/host/' + code
 
@@ -55,8 +55,10 @@ export async function loadHostedRooms(storage, request) {
   return rooms.filter(Boolean)
 }
 
+// The classic ten have no id: repeating such a room copies its questions.
+const earlierSets = [{title:'Новый год', topics:classicYearQuestions}]
 export function matchPreset(topics) {
-  return presets.find(set=>set.topics.length===topics.length &&
+  return [...presets,...earlierSets].find(set=>set.topics.length===topics.length &&
     topics.every((q,i)=>sameQuestion(set.topics[i],q)))
 }
 

@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { demoAnswers, demoNames } from './content.mjs';
 import { facts } from './facts.mjs';
 import { awards, recordRound } from './awards.mjs';
-import { previousYearTopics, sameQuestion, yearQuestions } from './public/ui.js';
+import { classicYearQuestions, previousYearTopics, sameQuestion } from './public/ui.js';
 
 export class GameError extends Error {
   constructor(message, status = 400) {
@@ -116,11 +116,11 @@ export function createRoom(code, { questions, surprises = true, demo = false, st
 // Upgrade in memory on read. Persist only with the next successful join or action.
 export function restoreRoom(room) {
   // An open preset may still contain either or both earlier prompts.
-  if (room.phase === 'lobby' && room.questions.length === yearQuestions.length &&
-      room.questions.every((q, i) => sameQuestion(q, yearQuestions[i]) ||
+  if (room.phase === 'lobby' && room.questions.length === classicYearQuestions.length &&
+      room.questions.every((q, i) => sameQuestion(q, classicYearQuestions[i]) ||
         (previousYearTopics.has(i) && sameQuestion(q, previousYearTopics.get(i))))) {
     for (const i of previousYearTopics.keys()) {
-      const { title, prompt } = yearQuestions[i];
+      const { title, prompt } = classicYearQuestions[i];
       Object.assign(room.questions[i], { title, prompt });
     }
   }

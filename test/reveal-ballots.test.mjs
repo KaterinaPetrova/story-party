@@ -125,7 +125,7 @@ test('На каждом экране один ряд на игрока и отд
     assert.match(rows[2], /Игрок 3[\s\S]*Игрок 2[\s\S]*Верно, \+1/);
     assert.match(rows[3], /Игрок 4[\s\S]*Игрок 2[\s\S]*×2[\s\S]*Верно, \+2/);
     const prediction = html.split('<tfoot>')[1].split('</tfoot>')[0];
-    assert.match(prediction, /Автор[\s\S]*Игрок 2[\s\S]*Прогноз[\s\S]*Себя/);
+    assert.match(prediction, /Автор[\s\S]*Игрок 2[\s\S]*Прогноз автора[\s\S]*Меня угадают/);
     assert.match(prediction, /Прогноз сбылся/);
     assert.doesNotMatch(prediction, /\+1/);
   }
