@@ -438,8 +438,8 @@ function updateVoteClock() {
   clearTimeout(voteTick)
   const left=voteLeft()
   if(gone || !Number.isFinite(left)) return
-  const seconds=Math.max(0,Math.min(30,Math.ceil(left/1000)))
-  const time='0:'+String(seconds).padStart(2,'0')
+  const seconds=Math.max(0,Math.min(60,Math.ceil(left/1000)))
+  const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
   for(const clock of document.querySelectorAll('.vote-clock')) {
     const digits=clock.querySelector('b')
     if(digits.textContent!==time) digits.textContent=time

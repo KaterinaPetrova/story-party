@@ -55,7 +55,7 @@ async function start(t, publicUrl = '', wifiAddress = () => '127.0.0.1', dataDir
     assert.equal(response.status, status, data.error || path);
     if (data.round?.voteEndsAt) {
       const time = Number(response.headers.get('X-Server-Time'));
-      assert.ok(time > 0 && data.round.voteEndsAt - time <= 30_000);
+      assert.ok(time > 0 && data.round.voteEndsAt - time <= 60_000);
     }
     if (status !== 200) assert.ok(data.error);
     return data;
@@ -283,7 +283,7 @@ test('Демо на шесть тем. Бонус на первом ходу в�
   assert.equal((await action('next')).phase, 'board');
 });
 
-test('После перезапуска отсчёт продолжается, а по истечении 30 секунд сервер сам открывает автора и начисляет очки один раз', async t => {
+test('После перезапуска отсчёт продолжается, а по истечении 60 секунд сервер сам открывает автора и начисляет очки один раз', async t => {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
   const dataDir = mkdtempSync(join(tmpdir(), 'year-stories-vote-'));
@@ -297,7 +297,7 @@ test('После перезапуска отсчёт продолжается, �
   const board = await before.post('action', { ...host, type: 'start' });
   const cardId = board.cards[0].id;
   const pick = await before.post('action', { ...host, type: 'pick', cardId });
-  const deadline = now + 30_000;
+  const deadline = now + 60_000;
   assert.equal(pick.round.voteEndsAt, deadline);
   const author = board.players.find(p => p.name === pick.round.answer);
   const [voter, late] = phones.filter((_, i) => board.players[i].id !== author.id);

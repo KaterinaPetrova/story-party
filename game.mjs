@@ -153,7 +153,7 @@ function visiblePhase(room, now = Date.now()) {
 
 const maxPlayers = 16;
 const betLimit = 3;
-const voteDuration = 30_000;
+const voteDuration = 60_000;
 
 function checkAdmission(room) {
   check(room.phase === 'lobby', 'Игра уже началась. Новые участники пока не могут войти.', 409);
